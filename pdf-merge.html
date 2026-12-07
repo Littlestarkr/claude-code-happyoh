@@ -198,6 +198,34 @@
   .pad-wrap{background:#fff; border:1px solid var(--border); border-radius:10px; line-height:0; touch-action:none; -webkit-touch-callout:none; margin:0 auto;}
   .pad-wrap canvas{display:block; width:100%; height:100%; touch-action:none; -webkit-touch-callout:none; cursor:crosshair;}
 
+  /* 서명 요청하기 */
+  .sr-box{position:absolute; border:2px dashed #16a34a; background:rgba(22,163,74,.08); touch-action:none; cursor:move;}
+  .sr-box .lbl, .sr-guide .lbl{
+    position:absolute; top:-26px; left:-2px; background:#16a34a; color:#fff; font-size:.75rem;
+    font-weight:700; padding:2px 8px; border-radius:6px; white-space:nowrap; pointer-events:none;
+  }
+  .sr-box .rh{
+    position:absolute; right:-2px; bottom:-2px; width:24px; height:24px; border-radius:50%;
+    background:#16a34a; border:2px solid #fff; cursor:nwse-resize; touch-action:none;
+  }
+  .sr-box .del{
+    position:absolute; right:-2px; top:-2px; width:24px; height:24px; border-radius:50%;
+    background:var(--danger); color:#fff; border:2px solid #fff; font-size:12px; line-height:20px;
+    text-align:center; cursor:pointer; padding:0; touch-action:manipulation;
+  }
+  .sr-guide{position:absolute; border:2px dashed #16a34a; background:rgba(22,163,74,.08); pointer-events:none;}
+  .sr-guide-btn{
+    position:absolute; bottom:4px; right:4px; background:var(--accent); color:#fff; border:none;
+    border-radius:6px; padding:4px 8px; font-size:.72rem; font-weight:700; cursor:pointer; pointer-events:auto;
+  }
+  .sr-check-item{
+    display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--bg);
+    border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-top:8px;
+  }
+  .sr-check-badge{font-size:.78rem; font-weight:700; padding:3px 10px; border-radius:20px; flex-shrink:0;}
+  .sr-check-badge.done{background:rgba(22,163,74,.15); color:#16a34a;}
+  .sr-check-badge.pending{background:rgba(220,38,38,.12); color:var(--danger);}
+
   /* 앱 설치 (페이지 맨 아래) */
   #install-area{margin-top:28px; text-align:center;}
   #install-go{width:100%; max-width:420px; border:1px solid var(--accent); background:var(--card); color:var(--accent); border-radius:12px; padding:13px 16px; font-size:1rem; font-weight:700; cursor:pointer;}
@@ -302,6 +330,7 @@
     <div class="tab" data-tab="img2pdf">이미지→PDF</div>
     <div class="tab" data-tab="password">암호넣기</div>
     <div class="tab" data-tab="sign">서명하기</div>
+    <div class="tab" data-tab="sign-request">서명 요청하기</div>
     <div class="tab" data-tab="compress">압축</div>
   </div>
 
@@ -564,6 +593,56 @@
             <button class="btn" id="sign-pad-done" type="button">붙이기</button>
           </div>
           <p class="hint" id="sign-pad-hint">서명이 선택한 사각형 안에 맞춰 붙어요. 붙인 뒤에도 크기·위치를 바꿀 수 있어요.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 서명 요청하기 (서명 칸 지정해서 보내기 / 완료 확인) -->
+  <div class="panel" id="panel-sign-request">
+    <div class="card">
+      <div class="privacy-note">🔒 <b>안심하고 쓰세요.</b> 불러온 PDF는 이 기기의 브라우저 안에서만 처리되며, 웹(서버)으로 전송되거나 저장되지 않아요. 요청한 PDF도 이 기기에만 내려받아지고, 화면을 닫으면 작업 내용은 사라져요. 이 앱이 서명의 진위까지 확인해주지는 않아요.</div>
+      <label class="drop" id="sr-drop" for="sr-input">
+        서명을 요청할 PDF 파일 1개를<br>끌어다 놓거나 탭해서 선택하세요
+        <input type="file" id="sr-input" accept="application/pdf">
+      </label>
+
+      <!-- 요청 만들기 -->
+      <div id="sr-make-body" style="display:none;">
+        <p class="hint" id="sr-filename"></p>
+        <div class="btn-row" style="align-items:center;">
+          <button class="btn secondary" id="sr-prev" style="flex:0 0 72px;">◀</button>
+          <div id="sr-pageinfo" style="flex:1; text-align:center; font-weight:600;">1 / 1</div>
+          <button class="btn secondary" id="sr-next" style="flex:0 0 72px;">▶</button>
+        </div>
+        <div class="edit-stage" id="sr-stage"></div>
+        <button class="btn secondary" id="sr-pen-btn" type="button">✏️ 서명 받을 위치 선택하기</button>
+        <p class="hint">서명 받을 자리를 사각형으로 끌어 선택하면 서명자 이름을 물어봐요. 붙인 칸은 끌어서 위치를, 오른쪽 아래 초록 점으로 크기를 조절해요. 빨간 ✕는 삭제예요. 여러 명에게 보낼 칸을 여러 개 만들 수 있어요.</p>
+        <div class="range-row" style="margin-top:12px;">
+          <input type="text" id="sr-filename-input" placeholder="저장할 파일 이름">
+        </div>
+        <button class="btn" id="sr-save-btn">서명 요청 PDF 저장</button>
+        <div class="status" id="sr-status"></div>
+        <p class="hint">저장하면 아래 "공유하기"로 서명할 사람에게 PDF를 바로 보낼 수 있어요(카카오톡·메일 등). 상대방이 이 도구의 "서명하기" 탭에서 받은 파일을 열면 지정한 칸으로 바로 안내돼요. 서명을 받아 돌려받은 파일을 다시 이 탭에서 열면 칸마다 서명이 됐는지 확인할 수 있어요.</p>
+      </div>
+
+      <!-- 완료 확인 -->
+      <div id="sr-check-body" style="display:none;">
+        <p class="hint" id="sr-check-filename"></p>
+        <p class="hint">이 PDF에는 서명 요청 정보가 들어 있어요. 칸마다 서명이 됐는지 확인한 결과예요. (화면으로 확인하는 참고용이며, 흐리게 쓴 서명은 "미서명"으로 보일 수 있어요.)</p>
+        <div id="sr-check-list"></div>
+        <button class="btn secondary" id="sr-check-new-btn" type="button" style="margin-top:14px;">새 서명 요청 만들기</button>
+      </div>
+
+      <!-- 서명자 이름 입력 -->
+      <div class="pad-modal" id="sr-name-modal" style="display:none;">
+        <div class="pad-card">
+          <div class="pad-title">서명자 이름을 입력하세요</div>
+          <div class="range-row"><input type="text" id="sr-name-input" placeholder="예: 홍길동"></div>
+          <div class="btn-row">
+            <button class="btn secondary" id="sr-name-cancel" type="button">취소</button>
+            <button class="btn" id="sr-name-done" type="button">확인</button>
+          </div>
         </div>
       </div>
     </div>
@@ -851,6 +930,35 @@ function setStatus(el, msg, type){
 }
 function escapeHtml(s){
   return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ---------- 서명 요청하기: 요청 칸 정보를 PDF 메타데이터(Subject)에 숨겨서 넣고 읽기 ----------
+const SR_MARKER = 'HAPPYOH_SIGNREQ_V1:';
+function srEncodeBoxes(boxes){
+  const json = JSON.stringify({v:1, boxes});
+  return SR_MARKER + btoa(unescape(encodeURIComponent(json)));
+}
+function srDecodeSubject(subject){
+  if(!subject || typeof subject !== 'string' || !subject.startsWith(SR_MARKER)) return null;
+  try{
+    const json = decodeURIComponent(escape(atob(subject.slice(SR_MARKER.length))));
+    const data = JSON.parse(json);
+    if(data && Array.isArray(data.boxes) && data.boxes.length) return data.boxes;
+  }catch(e){ console.warn('서명 요청 정보를 읽는 중 오류가 발생했어요.', e); }
+  return null;
+}
+// 캔버스의 한 영역(비율 좌표)에 잉크(글씨)가 있는지 대략 추정한다. 테두리는 피해서 안쪽만 본다.
+function srInkRatio(canvas, u, v, w, h){
+  const cw = canvas.width, ch = canvas.height;
+  const x0 = Math.max(0, Math.round(u*cw)), y0 = Math.max(0, Math.round(v*ch));
+  const x1 = Math.min(cw, Math.round((u+w)*cw)), y1 = Math.min(ch, Math.round((v+h)*ch));
+  const bw = Math.max(1, x1-x0), bh = Math.max(1, y1-y0);
+  const data = canvas.getContext('2d').getImageData(x0, y0, bw, bh).data;
+  let dark = 0;
+  for(let i=0;i<data.length;i+=4){
+    if((data[i]+data[i+1]+data[i+2])/3 < 210) dark++;
+  }
+  return dark / (bw*bh);
 }
 async function downloadBlobRaw(bytes, filename){
   const blob = new Blob([bytes], {type:'application/pdf'});
@@ -2066,6 +2174,7 @@ async function fileToScaledCanvas(file, maxDim){
 function initSignEditor(o){
   let bytes = null, pdfjsDoc = null, pageCount = 0, page = 1;
   let items = [], seq = 0, renderToken = 0, stageW = 0, stageH = 0;
+  let reqBoxes = null;   // o.requestAware일 때: 서명 요청 PDF에서 읽어온 요청 칸 목록
 
   const id = s=>document.getElementById(o.prefix+'-'+s);
   const drop = id('drop');
@@ -2096,10 +2205,18 @@ function initSignEditor(o){
       pdfjsDoc = await pdfjsLib.getDocument({data: buf.slice(0)}).promise;
       items.forEach(it=>URL.revokeObjectURL(it.url));
       items = []; page = 1;
+      reqBoxes = null;
+      if(o.requestAware){
+        const decoded = srDecodeSubject(test.getSubject());
+        if(decoded) reqBoxes = decoded.map(b=>({...b, filled:false, pendingFill:false}));
+      }
       id('filename').textContent = `${file.name} · 총 ${pageCount}쪽`;
       if(!filenameInput.dataset.touched) filenameInput.value = file.name.replace(/\.pdf$/i,'') + '_' + o.suffix;
       body.style.display = 'block';
       await renderPage();
+      if(reqBoxes && reqBoxes.length){
+        setStatus(status, `이 PDF에는 서명 요청이 ${reqBoxes.length}곳 있어요. 초록 점선 칸의 "여기 서명" 버튼을 눌러 서명하세요.`, 'ok');
+      }
     }catch(err){
       console.error(err);
       setStatus(status, 'PDF를 여는 중 오류가 발생했어요. 비밀번호로 보호된 파일은 지원하지 않습니다.', 'err');
@@ -2128,6 +2245,26 @@ function initSignEditor(o){
     stage.innerHTML = '';
     stage.appendChild(canvas);
     items.filter(it=>it.page === page).forEach(addItemEl);
+    if(reqBoxes) reqBoxes.filter(rb=>rb.page === page && !rb.filled).forEach(addReqGuideEl);
+  }
+
+  // 서명 요청 PDF에 들어있는 "여기에 서명하세요" 안내 칸(초록 점선)
+  function addReqGuideEl(rb){
+    const el = document.createElement('div');
+    el.className = 'sr-guide';
+    el.style.left = (rb.u * stageW) + 'px';
+    el.style.top = (rb.v * stageH) + 'px';
+    el.style.width = (rb.w * stageW) + 'px';
+    el.style.height = (rb.h * stageH) + 'px';
+    el.innerHTML = `<div class="lbl">${escapeHtml(rb.name)} 서명 요청</div><button type="button" class="sr-guide-btn">✏️ 여기 서명</button>`;
+    stage.appendChild(el);
+    el.querySelector('.sr-guide-btn').addEventListener('click', ()=>{
+      if(penMode) cancelPenMode();
+      reqBoxes.forEach(x=>x.pendingFill = false);
+      rb.pendingFill = true;
+      penRectFrac = {u: rb.u, v: rb.v, w: rb.w, h: rb.h};
+      openPad(penRectFrac);
+    });
   }
 
   function placeItemEl(it){
@@ -2393,7 +2530,10 @@ function initSignEditor(o){
     if(padCtx) padCtx.clearRect(0, 0, padCanvas.width, padCanvas.height);
     padHint.textContent = PAD_HINT; padHint.style.color = '';
   });
-  id('pad-cancel').addEventListener('click', ()=>{ closePad(); cancelPenMode(); setStatus(status, ''); });
+  id('pad-cancel').addEventListener('click', ()=>{
+    closePad(); cancelPenMode(); setStatus(status, '');
+    if(reqBoxes) reqBoxes.forEach(x=>x.pendingFill = false);
+  });
   id('pad-done').addEventListener('click', async ()=>{
     try{
       const w = padCanvas.width, h = padCanvas.height;
@@ -2417,8 +2557,14 @@ function initSignEditor(o){
       out.getContext('2d').drawImage(padCanvas, minX, minY, cw, ch, 0, 0, out.width, out.height);
       const blob = await canvasToBlob(out, 'image/png');
       createItem(blob, 'png', {w: out.width, h: out.height}, 0.28, penRectFrac);
+      let filledName = '';
+      if(reqBoxes){
+        const rb = reqBoxes.find(x=>x.pendingFill);
+        if(rb){ rb.filled = true; rb.pendingFill = false; filledName = rb.name; }
+      }
       closePad(); cancelPenMode();
-      setStatus(status, '붙였어요. 끌어서 위치를, 파란 점으로 크기를 맞춘 뒤 저장하세요.', 'ok');
+      if(filledName){ await renderPage(); setStatus(status, `"${filledName}" 칸에 서명했어요. 남은 칸이 있으면 이어서 서명하고, 다 됐으면 저장하세요.`, 'ok'); }
+      else setStatus(status, '붙였어요. 끌어서 위치를, 파란 점으로 크기를 맞춘 뒤 저장하세요.', 'ok');
     }catch(err){
       console.error(err);
       padHint.textContent = '서명을 만드는 중 오류가 발생했어요.'; padHint.style.color = 'var(--danger)';
@@ -2477,10 +2623,331 @@ const editEditor = initSignEditor({
   doneMsg:'완료! 편집한 PDF를 저장했어요.'
 });
 initSignEditor({
-  prefix:'sign', panelId:'panel-sign', hasImageUpload:false, suffix:'signed',
+  prefix:'sign', panelId:'panel-sign', hasImageUpload:false, suffix:'signed', requestAware:true,
   emptyMsg:'넣은 서명이 없어요. 먼저 서명을 넣어주세요.',
   doneMsg:'완료! 서명한 PDF를 저장했어요. 아래 "공유하기"로 상대방에게 보낼 수 있어요.'
 });
+
+// ---------- 서명 요청하기 ----------
+(function initSignRequest(){
+  let srBytes = null, srPdfjsDoc = null, srPageCount = 0, srPage = 1, srStageW = 0, srStageH = 0;
+  let srBoxes = [], srSeq = 0, srRenderToken = 0, srPendingRect = null;
+  let srPenMode = false, srPenOverlay = null;
+
+  const srDrop = document.getElementById('sr-drop');
+  const srInput = document.getElementById('sr-input');
+  const srMakeBody = document.getElementById('sr-make-body');
+  const srCheckBody = document.getElementById('sr-check-body');
+  const srStage = document.getElementById('sr-stage');
+  const srStatus = document.getElementById('sr-status');
+  const srFilenameInput = document.getElementById('sr-filename-input');
+  const srSaveBtn = document.getElementById('sr-save-btn');
+  const srPenBtn = document.getElementById('sr-pen-btn');
+  const srCheckFilename = document.getElementById('sr-check-filename');
+  const srCheckList = document.getElementById('sr-check-list');
+  const srCheckNewBtn = document.getElementById('sr-check-new-btn');
+  const srNameModal = document.getElementById('sr-name-modal');
+  const srNameInput = document.getElementById('sr-name-input');
+
+  ['dragenter','dragover'].forEach(ev=>srDrop.addEventListener(ev, e=>{e.preventDefault(); srDrop.classList.add('drag');}));
+  ['dragleave','drop'].forEach(ev=>srDrop.addEventListener(ev, e=>{e.preventDefault(); srDrop.classList.remove('drag');}));
+  srDrop.addEventListener('drop', e=>{ if(e.dataTransfer.files[0]) srLoadFile(e.dataTransfer.files[0]); });
+  srInput.addEventListener('change', e=>{ if(e.target.files[0]) srLoadFile(e.target.files[0]); srInput.value=''; });
+  srFilenameInput.addEventListener('input', e=>{ e.target.dataset.touched = '1'; });
+
+  async function srLoadFile(file){
+    setStatus(srStatus, '');
+    srMakeBody.style.display = 'none';
+    srCheckBody.style.display = 'none';
+    if(typeof pdfjsLib === 'undefined' || window.__pdfjsFailed || !getPDFDocument()){
+      setStatus(srStatus, '처리 엔진을 불러오지 못해 열 수 없어요. 위 안내를 확인해 주세요.', 'err'); return;
+    }
+    try{
+      const buf = await file.arrayBuffer();
+      const test = await PDFLib.PDFDocument.load(buf, {ignoreEncryption:true});
+      srPageCount = test.getPageCount();
+      srBytes = buf.slice(0);
+      srPdfjsDoc = await pdfjsLib.getDocument({data: buf.slice(0)}).promise;
+      if(!srFilenameInput.dataset.touched) srFilenameInput.value = file.name.replace(/\.pdf$/i,'') + '_서명요청';
+      const decoded = srDecodeSubject(test.getSubject());
+      if(decoded){
+        await srShowCheck(file, decoded);
+      }else{
+        srBoxes = []; srPage = 1;
+        document.getElementById('sr-filename').textContent = `${file.name} · 총 ${srPageCount}쪽`;
+        srMakeBody.style.display = 'block';
+        await srRenderPage();
+      }
+    }catch(err){
+      console.error(err);
+      setStatus(srStatus, 'PDF를 여는 중 오류가 발생했어요. 비밀번호로 보호된 파일은 지원하지 않습니다.', 'err');
+    }
+  }
+
+  async function srRenderPage(){
+    if(!srPdfjsDoc) return;
+    const token = ++srRenderToken;
+    document.getElementById('sr-pageinfo').textContent = `${srPage} / ${srPageCount}`;
+    const pdfPage = await srPdfjsDoc.getPage(srPage);
+    const vp1 = pdfPage.getViewport({scale:1});
+    const avail = Math.max(200, Math.min(srMakeBody.clientWidth || 600, 640));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const viewport = pdfPage.getViewport({scale: avail / vp1.width * dpr});
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
+    canvas.style.width = avail + 'px';
+    canvas.style.height = Math.round(avail * vp1.height / vp1.width) + 'px';
+    await pdfPage.render({canvasContext: canvas.getContext('2d'), viewport}).promise;
+    if(token !== srRenderToken) return;
+    srStageW = avail; srStageH = Math.round(avail * vp1.height / vp1.width);
+    srStage.style.width = srStageW + 'px';
+    srStage.style.height = srStageH + 'px';
+    srCancelPenMode();
+    srStage.innerHTML = '';
+    srStage.appendChild(canvas);
+    srBoxes.filter(b=>b.page === srPage).forEach(srAddBoxEl);
+  }
+
+  function srPlaceBoxEl(b){
+    const el = b.el; if(!el) return;
+    el.style.left = (b.u * srStageW) + 'px';
+    el.style.top = (b.v * srStageH) + 'px';
+    el.style.width = (b.w * srStageW) + 'px';
+    el.style.height = (b.h * srStageH) + 'px';
+  }
+
+  function srAddBoxEl(b){
+    const el = document.createElement('div');
+    el.className = 'sr-box';
+    el.innerHTML = `<div class="lbl">${escapeHtml(b.name)}</div><button class="del" type="button" title="삭제">✕</button><div class="rh"></div>`;
+    b.el = el;
+    srPlaceBoxEl(b);
+    srStage.appendChild(el);
+
+    let mode = null, sx = 0, sy = 0, su = 0, sv = 0, sw = 0, sh = 0;
+    el.addEventListener('contextmenu', e=>e.preventDefault());
+    el.addEventListener('pointerdown', e=>{
+      if(e.target.classList.contains('del')) return;
+      e.preventDefault(); e.stopPropagation();
+      mode = e.target.classList.contains('rh') ? 'resize' : 'move';
+      sx = e.clientX; sy = e.clientY; su = b.u; sv = b.v; sw = b.w; sh = b.h;
+      try{ el.setPointerCapture(e.pointerId); }catch(err){ /* 일부 브라우저는 포인터 캡처를 지원하지 않아도 계속 진행 */ }
+    });
+    el.addEventListener('pointermove', e=>{
+      if(!mode) return;
+      e.preventDefault();
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if(mode === 'move'){
+        b.u = Math.min(Math.max(0, su + dx/srStageW), Math.max(0, 1-b.w));
+        b.v = Math.min(Math.max(0, sv + dy/srStageH), Math.max(0, 1-b.h));
+      }else{
+        const minW = 24/srStageW, minH = 16/srStageH;
+        b.w = Math.max(minW, Math.min(sw + dx/srStageW, 1-b.u));
+        b.h = Math.max(minH, Math.min(sh + dy/srStageH, 1-b.v));
+      }
+      srPlaceBoxEl(b);
+    });
+    const end = ()=>{ mode = null; };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.querySelector('.del').addEventListener('click', e=>{
+      e.stopPropagation();
+      srBoxes = srBoxes.filter(x=>x !== b);
+      el.remove();
+      setStatus(srStatus, '삭제했어요.', '');
+    });
+  }
+
+  document.getElementById('sr-prev').addEventListener('click', ()=>{ if(srPage > 1){ srPage--; srRenderPage(); } });
+  document.getElementById('sr-next').addEventListener('click', ()=>{ if(srPage < srPageCount){ srPage++; srRenderPage(); } });
+  let srResizeTimer = null;
+  window.addEventListener('resize', ()=>{
+    clearTimeout(srResizeTimer);
+    srResizeTimer = setTimeout(()=>{
+      if(srPdfjsDoc && srMakeBody.style.display !== 'none' && document.getElementById('panel-sign-request').classList.contains('active')) srRenderPage();
+    }, 250);
+  });
+
+  const SR_PEN_BTN_TEXT = srPenBtn.textContent;
+  function srCancelPenMode(){
+    srPenMode = false;
+    if(srPenOverlay){ srPenOverlay.remove(); srPenOverlay = null; }
+    srPenBtn.textContent = SR_PEN_BTN_TEXT;
+  }
+  srPenBtn.addEventListener('click', ()=>{
+    if(!srPdfjsDoc){ setStatus(srStatus, '먼저 PDF 파일을 선택하세요.', 'err'); return; }
+    if(srPenMode){ srCancelPenMode(); setStatus(srStatus, ''); return; }
+    srPenMode = true;
+    srPenBtn.textContent = '✕ 선택 취소';
+    setStatus(srStatus, '서명 받을 자리를 손가락이나 마우스로 끌어서 사각형으로 선택하세요.');
+    srPenOverlay = document.createElement('div');
+    srPenOverlay.className = 'pen-overlay';
+    srStage.appendChild(srPenOverlay);
+    let sx = 0, sy = 0, rectEl = null, dragging = false;
+    const local = e=>{
+      const r = srStage.getBoundingClientRect();
+      return {x: Math.min(Math.max(e.clientX - r.left, 0), r.width), y: Math.min(Math.max(e.clientY - r.top, 0), r.height)};
+    };
+    const box = p=>({x: Math.min(sx, p.x), y: Math.min(sy, p.y), w: Math.abs(p.x - sx), h: Math.abs(p.y - sy)});
+    const ov = srPenOverlay;
+    ov.addEventListener('contextmenu', e=>e.preventDefault());
+    ov.addEventListener('pointerdown', e=>{
+      e.preventDefault();
+      const p = local(e); sx = p.x; sy = p.y; dragging = true;
+      if(rectEl) rectEl.remove();
+      rectEl = document.createElement('div'); rectEl.className = 'pen-rect';
+      ov.appendChild(rectEl);
+      try{ ov.setPointerCapture(e.pointerId); }catch(err){ /* 일부 브라우저는 포인터 캡처를 지원하지 않아도 계속 진행 */ }
+    });
+    ov.addEventListener('pointermove', e=>{
+      if(!dragging) return;
+      e.preventDefault();
+      const b = box(local(e));
+      rectEl.style.left = b.x + 'px'; rectEl.style.top = b.y + 'px';
+      rectEl.style.width = b.w + 'px'; rectEl.style.height = b.h + 'px';
+    });
+    ov.addEventListener('pointerup', e=>{
+      if(!dragging) return;
+      dragging = false;
+      const b = box(local(e));
+      if(b.w < 30 || b.h < 20){
+        if(rectEl){ rectEl.remove(); rectEl = null; }
+        setStatus(srStatus, '조금 더 크게 끌어서 선택해 주세요.', 'err');
+        return;
+      }
+      srPendingRect = {u: b.x/srStageW, v: b.y/srStageH, w: b.w/srStageW, h: b.h/srStageH};
+      if(rectEl){ rectEl.remove(); rectEl = null; }
+      setStatus(srStatus, '');
+      srOpenNameModal();
+    });
+    ov.addEventListener('pointercancel', ()=>{
+      dragging = false;
+      if(rectEl){ rectEl.remove(); rectEl = null; }
+      setStatus(srStatus, '선택이 중간에 취소됐어요. 다시 끌어서 선택해 주세요.', 'err');
+    });
+  });
+
+  function srOpenNameModal(){
+    srNameInput.value = '';
+    srNameModal.style.display = 'flex';
+    setTimeout(()=>srNameInput.focus(), 50);
+  }
+  function srCloseNameModal(){ srNameModal.style.display = 'none'; }
+  document.getElementById('sr-name-cancel').addEventListener('click', ()=>{
+    srCloseNameModal(); srCancelPenMode(); setStatus(srStatus, '');
+  });
+  document.getElementById('sr-name-done').addEventListener('click', ()=>{
+    const name = srNameInput.value.trim();
+    if(!name){ srNameInput.focus(); return; }
+    const b = {id: ++srSeq, page: srPage, name, u: srPendingRect.u, v: srPendingRect.v, w: srPendingRect.w, h: srPendingRect.h, el: null};
+    srBoxes.push(b);
+    srAddBoxEl(b);
+    srCloseNameModal();
+    srCancelPenMode();
+    setStatus(srStatus, '추가했어요. 끌어서 위치를, 초록 점으로 크기를 조절할 수 있어요.', 'ok');
+  });
+  srNameInput.addEventListener('keydown', e=>{
+    if(e.key === 'Enter'){ e.preventDefault(); document.getElementById('sr-name-done').click(); }
+  });
+
+  srSaveBtn.addEventListener('click', async ()=>{
+    if(!srBytes){ setStatus(srStatus, '먼저 PDF 파일을 선택하세요.', 'err'); return; }
+    if(srBoxes.length === 0){ setStatus(srStatus, '지정한 서명 칸이 없어요. 먼저 위치를 선택해 주세요.', 'err'); return; }
+    const PDFDocument = getPDFDocument();
+    if(!PDFDocument){ setStatus(srStatus, '처리 엔진을 불러오지 못해 저장할 수 없어요.', 'err'); return; }
+    srSaveBtn.disabled = true;
+    setStatus(srStatus, '저장하는 중…');
+    try{
+      const doc = await PDFDocument.load(srBytes.slice(0), {ignoreEncryption:true});
+      let koreanFont = null;
+      try{
+        await loadScriptOnce('fontkit.umd.min.js');
+        if(typeof fontkit === 'undefined') throw new Error('fontkit 전역 변수를 찾을 수 없어요.');
+        doc.registerFontkit(fontkit);
+        const fontBytes = await getKoreanFontBytes();
+        koreanFont = await doc.embedFont(fontBytes, {subset:true});
+      }catch(fontErr){
+        console.error('한글 폰트 로드 실패', fontErr);
+        koreanFont = null;
+      }
+      for(const b of srBoxes){
+        const pg = doc.getPage(b.page - 1);
+        const cb = pg.getCropBox();
+        const W = cb.width, H = cb.height;
+        const R = ((pg.getRotation().angle % 360) + 360) % 360;
+        const sideways = (R === 90 || R === 270);
+        const Wv = sideways ? H : W, Hv = sideways ? W : H;
+        const pw = b.w * Wv, ph = b.h * Hv;
+        const pu = b.u * Wv, pv = b.v * Hv + ph;
+        let X, Y;
+        if(R === 90){ X = pv; Y = H - pu; }
+        else if(R === 180){ X = W - pu; Y = H - pv; }
+        else if(R === 270){ X = W - pv; Y = pu; }
+        else { X = pu; Y = pv; }
+        const boxX = cb.x + X, boxY = cb.y + (H - Y);
+        pg.drawRectangle({
+          x: boxX, y: boxY, width: pw, height: ph,
+          borderColor: PDFLib.rgb(0.09, 0.64, 0.29), borderWidth: 1.2,
+          borderDashArray: [4, 4], rotate: PDFLib.degrees(R)
+        });
+        if(koreanFont && R === 0){
+          try{
+            pg.drawText(`✍ ${b.name} 서명`, {
+              x: boxX, y: boxY + ph + 3, size: 9, font: koreanFont, color: PDFLib.rgb(0.09, 0.64, 0.29)
+            });
+          }catch(e){ console.warn('안내 글자를 그리는 중 오류가 발생했어요.', e); }
+        }
+      }
+      const boxesData = srBoxes.map(b=>({page: b.page, u: b.u, v: b.v, w: b.w, h: b.h, name: b.name}));
+      doc.setSubject(srEncodeBoxes(boxesData));
+      const outBytes = await doc.save();
+      await downloadBlob(outBytes, toPdfName(srFilenameInput.value, '서명요청'));
+      setStatus(srStatus, '완료! 서명 요청 PDF를 저장했어요. 아래 "공유하기"로 서명할 사람에게 보내세요.', 'ok');
+    }catch(err){
+      console.error(err);
+      if(err && err.code === 'declined') setStatus(srStatus, '저장을 취소했어요. 다시 누르면 저장할 수 있어요.', '');
+      else setStatus(srStatus, '저장 중 오류가 발생했어요.', 'err');
+    }
+    srSaveBtn.disabled = false;
+  });
+
+  async function srShowCheck(file, boxes){
+    srCheckFilename.textContent = `${file.name} · 총 ${srPageCount}쪽 · 서명 요청 ${boxes.length}곳`;
+    srCheckList.innerHTML = '<p class="hint">확인하는 중…</p>';
+    srCheckBody.style.display = 'block';
+    const pageCache = new Map();
+    const results = [];
+    for(const b of boxes){
+      let canvas = pageCache.get(b.page);
+      if(!canvas){
+        const pdfPage = await srPdfjsDoc.getPage(b.page);
+        const vp1 = pdfPage.getViewport({scale:1});
+        const scale = Math.min(3, 1400 / vp1.width);
+        const viewport = pdfPage.getViewport({scale});
+        canvas = document.createElement('canvas');
+        canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
+        await pdfPage.render({canvasContext: canvas.getContext('2d'), viewport}).promise;
+        pageCache.set(b.page, canvas);
+      }
+      const mx = b.w * 0.1, my = b.h * 0.12;
+      const ratio = srInkRatio(canvas, b.u + mx, b.v + my, Math.max(0.001, b.w - 2*mx), Math.max(0.001, b.h - 2*my));
+      results.push({name: b.name, page: b.page, done: ratio > 0.012});
+    }
+    srCheckList.innerHTML = results.map(r=>`
+      <div class="sr-check-item">
+        <span>${escapeHtml(r.name)} <span class="hint">(${r.page}쪽)</span></span>
+        <span class="sr-check-badge ${r.done ? 'done' : 'pending'}">${r.done ? '✓ 서명됨' : '미서명'}</span>
+      </div>`).join('');
+  }
+
+  srCheckNewBtn.addEventListener('click', ()=>{
+    srCheckBody.style.display = 'none';
+    srBoxes = []; srPage = 1;
+    document.getElementById('sr-filename').textContent = `총 ${srPageCount}쪽`;
+    srMakeBody.style.display = 'block';
+    srRenderPage();
+  });
+})();
 
 // ---------- 스캔 (문서 스캐너) ----------
 // OpenCV(약 8MB)·Tesseract(OCR)는 필요할 때만 불러온다. 사진·결과는 모두 이 기기 안에서만 처리한다.
