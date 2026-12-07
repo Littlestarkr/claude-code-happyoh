@@ -602,6 +602,14 @@
   <div class="panel" id="panel-sign-request">
     <div class="card">
       <div class="privacy-note">🔒 <b>안심하고 쓰세요.</b> 불러온 PDF는 이 기기의 브라우저 안에서만 처리되며, 웹(서버)으로 전송되거나 저장되지 않아요. 요청한 PDF도 이 기기에만 내려받아지고, 화면을 닫으면 작업 내용은 사라져요. 이 앱이 서명의 진위까지 확인해주지는 않아요.</div>
+      <div class="privacy-note">
+        <b>📋 사용 절차</b><br>
+        ① 아래에서 PDF를 불러와 서명 받을 칸을 지정하고 "서명 요청 PDF 저장"을 눌러요.<br>
+        ② 저장된 PDF를 카카오톡·메일 등으로 서명할 사람에게 보내요.<br>
+        ③ 받은 사람은 <b>반드시 이 HappyOh PDF 도구</b>의 "서명하기" 탭에서 그 파일을 열어야 해요. 그러면 지정된 칸이 초록 점선으로 표시되고 "✏️ 여기 서명" 버튼으로 바로 서명할 수 있어요. (다른 PDF 뷰어로 열면 칸 안내가 보이지 않으니, 꼭 이 도구를 쓰도록 안내해 주세요.)<br>
+        ④ 서명한 사람은 저장한 뒤 그 파일을 다시 보내줘요.<br>
+        ⑤ 돌려받은 파일을 이 "서명 요청하기" 탭에서 다시 열면, 칸마다 서명이 됐는지 자동으로 확인해 줘요.
+      </div>
       <label class="drop" id="sr-drop" for="sr-input">
         서명을 요청할 PDF 파일 1개를<br>끌어다 놓거나 탭해서 선택하세요
         <input type="file" id="sr-input" accept="application/pdf">
@@ -2215,7 +2223,7 @@ function initSignEditor(o){
       body.style.display = 'block';
       await renderPage();
       if(reqBoxes && reqBoxes.length){
-        setStatus(status, `이 PDF에는 서명 요청이 ${reqBoxes.length}곳 있어요. 초록 점선 칸의 "여기 서명" 버튼을 눌러 서명하세요.`, 'ok');
+        setStatus(status, `이 PDF에는 서명 요청 칸이 ${reqBoxes.length}곳 있어요. 아직 서명하지 않은 칸은 초록 점선으로 표시되고, "여기 서명" 버튼으로 바로 서명할 수 있어요.`, 'ok');
       }
     }catch(err){
       console.error(err);
@@ -2245,7 +2253,16 @@ function initSignEditor(o){
     stage.innerHTML = '';
     stage.appendChild(canvas);
     items.filter(it=>it.page === page).forEach(addItemEl);
-    if(reqBoxes) reqBoxes.filter(rb=>rb.page === page && !rb.filled).forEach(addReqGuideEl);
+    if(reqBoxes){
+      // 여러 명이 나눠 서명하는 경우를 대비해, 이미 다른 사람이 서명해 둔 칸(파일에 글씨가 보임)은
+      // 다시 "여기 서명" 안내를 띄우지 않도록 먼저 확인한다.
+      reqBoxes.filter(rb=>rb.page === page && !rb.filled).forEach(rb=>{
+        const mx = rb.w * 0.08, my = rb.h * 0.1;
+        const ratio = srInkRatio(canvas, rb.u + mx, rb.v + my, Math.max(0.001, rb.w - 2*mx), Math.max(0.001, rb.h - 2*my));
+        if(ratio > 0.012) rb.filled = true;
+      });
+      reqBoxes.filter(rb=>rb.page === page && !rb.filled).forEach(addReqGuideEl);
+    }
   }
 
   // 서명 요청 PDF에 들어있는 "여기에 서명하세요" 안내 칸(초록 점선)
@@ -2867,45 +2884,8 @@ initSignEditor({
     setStatus(srStatus, '저장하는 중…');
     try{
       const doc = await PDFDocument.load(srBytes.slice(0), {ignoreEncryption:true});
-      let koreanFont = null;
-      try{
-        await loadScriptOnce('fontkit.umd.min.js');
-        if(typeof fontkit === 'undefined') throw new Error('fontkit 전역 변수를 찾을 수 없어요.');
-        doc.registerFontkit(fontkit);
-        const fontBytes = await getKoreanFontBytes();
-        koreanFont = await doc.embedFont(fontBytes, {subset:true});
-      }catch(fontErr){
-        console.error('한글 폰트 로드 실패', fontErr);
-        koreanFont = null;
-      }
-      for(const b of srBoxes){
-        const pg = doc.getPage(b.page - 1);
-        const cb = pg.getCropBox();
-        const W = cb.width, H = cb.height;
-        const R = ((pg.getRotation().angle % 360) + 360) % 360;
-        const sideways = (R === 90 || R === 270);
-        const Wv = sideways ? H : W, Hv = sideways ? W : H;
-        const pw = b.w * Wv, ph = b.h * Hv;
-        const pu = b.u * Wv, pv = b.v * Hv + ph;
-        let X, Y;
-        if(R === 90){ X = pv; Y = H - pu; }
-        else if(R === 180){ X = W - pu; Y = H - pv; }
-        else if(R === 270){ X = W - pv; Y = pu; }
-        else { X = pu; Y = pv; }
-        const boxX = cb.x + X, boxY = cb.y + (H - Y);
-        pg.drawRectangle({
-          x: boxX, y: boxY, width: pw, height: ph,
-          borderColor: PDFLib.rgb(0.09, 0.64, 0.29), borderWidth: 1.2,
-          borderDashArray: [4, 4], rotate: PDFLib.degrees(R)
-        });
-        if(koreanFont && R === 0){
-          try{
-            pg.drawText(`✍ ${b.name} 서명`, {
-              x: boxX, y: boxY + ph + 3, size: 9, font: koreanFont, color: PDFLib.rgb(0.09, 0.64, 0.29)
-            });
-          }catch(e){ console.warn('안내 글자를 그리는 중 오류가 발생했어요.', e); }
-        }
-      }
+      // 안내용 점선 칸·이름표는 PDF 내용에 직접 그리지 않는다(그리면 서명 후에도 지워지지 않고 그대로 남는다).
+      // 대신 서명 칸 위치는 숨은 정보로만 저장하고, 이 도구의 "서명하기" 탭이 화면에서만 안내를 보여준다.
       const boxesData = srBoxes.map(b=>({page: b.page, u: b.u, v: b.v, w: b.w, h: b.h, name: b.name}));
       doc.setSubject(srEncodeBoxes(boxesData));
       const outBytes = await doc.save();
