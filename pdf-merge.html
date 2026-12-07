@@ -2332,8 +2332,12 @@ function initSignEditor(o){
   id('next').addEventListener('click', ()=>{
     if(page < pageCount){ page++; renderPage(); }
   });
-  let resizeTimer = null;
+  let resizeTimer = null, lastResizeWidth = window.innerWidth;
   window.addEventListener('resize', ()=>{
+    // 모바일에서 스크롤 중 주소창이 접히고 펼쳐지며 높이만 바뀌는 경우에는 다시 그리지 않는다.
+    // (폭 변화 없이 다시 그리면 그리던 중인 영역 선택이 조용히 취소돼 버린다)
+    if(window.innerWidth === lastResizeWidth) return;
+    lastResizeWidth = window.innerWidth;
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(()=>{
       if(pdfjsDoc && document.getElementById(o.panelId).classList.contains('active')) renderPage();
@@ -2760,8 +2764,12 @@ initSignEditor({
 
   document.getElementById('sr-prev').addEventListener('click', ()=>{ if(srPage > 1){ srPage--; srRenderPage(); } });
   document.getElementById('sr-next').addEventListener('click', ()=>{ if(srPage < srPageCount){ srPage++; srRenderPage(); } });
-  let srResizeTimer = null;
+  let srResizeTimer = null, srLastResizeWidth = window.innerWidth;
   window.addEventListener('resize', ()=>{
+    // 모바일에서 스크롤 중 주소창이 접히고 펼쳐지며 높이만 바뀌는 경우에는 다시 그리지 않는다.
+    // (폭 변화 없이 다시 그리면 그리던 중인 영역 선택이 조용히 취소돼 버린다)
+    if(window.innerWidth === srLastResizeWidth) return;
+    srLastResizeWidth = window.innerWidth;
     clearTimeout(srResizeTimer);
     srResizeTimer = setTimeout(()=>{
       if(srPdfjsDoc && srMakeBody.style.display !== 'none' && document.getElementById('panel-sign-request').classList.contains('active')) srRenderPage();
@@ -2810,7 +2818,7 @@ initSignEditor({
       if(!dragging) return;
       dragging = false;
       const b = box(local(e));
-      if(b.w < 30 || b.h < 20){
+      if(b.w < 14 || b.h < 10){
         if(rectEl){ rectEl.remove(); rectEl = null; }
         setStatus(srStatus, '조금 더 크게 끌어서 선택해 주세요.', 'err');
         return;
