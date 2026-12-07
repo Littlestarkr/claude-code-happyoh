@@ -2,7 +2,7 @@
 // - 앱 화면(pdf-merge.html)은 '인터넷이 되면 최신 것, 안 되면 저장본'으로 연다.
 // - 아이콘·글꼴은 저장본을 먼저 쓰고, cdnjs의 PDF 엔진은 저장본을 쓰면서 뒤에서 갱신한다.
 // - 이 저장소의 다른 페이지(Janggi.html 등)는 건드리지 않는다.
-const CACHE = 'pdf-tool-v1';
+const CACHE = 'pdf-tool-v2';
 const SHELL = ['./pdf-merge.html', './pdf-tool.webmanifest', './pdf-tool-icon-192.png', './pdf-tool-icon-512.png', './pdf-tool-apple-touch-icon.png'];
 const STATIC = /\/(pdf-tool-[^/]+\.(png|webmanifest)|fontkit\.umd\.min\.js|noto-sans-kr-korean-400\.ttf)$/;
 
