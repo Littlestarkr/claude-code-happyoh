@@ -1123,7 +1123,8 @@ mergeBtn.addEventListener('click', async ()=>{
     }
     const outBytes = await outDoc.save();
     await downloadBlob(outBytes, toPdfName(document.getElementById('merge-filename').value, 'merged'));
-    setStatus(mergeStatus, `완료! ${mergeFiles.length}개 파일을 합쳤어요.`, 'ok');
+    resetMergeTab();
+    return;
   }catch(err){
     console.error(err);
     if(err && err.code === 'declined') setStatus(mergeStatus, '저장을 취소했어요. 다시 누르면 저장할 수 있어요.', '');
@@ -1131,6 +1132,15 @@ mergeBtn.addEventListener('click', async ()=>{
   }
   mergeBtn.disabled = mergeFiles.length < 2;
 });
+
+function resetMergeTab(){
+  mergeFiles = [];
+  mergeInput.value = '';
+  const nameInput = document.getElementById('merge-filename');
+  nameInput.value = '';
+  delete nameInput.dataset.touched;
+  renderMergeList();
+}
 
 // ---------- 분할 ----------
 let splitFile = null;
@@ -1336,6 +1346,7 @@ saveAllGroupsBtn.addEventListener('click', async ()=>{
     await new Promise(r=>setTimeout(r, 150));
   }
   saveAllGroupsBtn.disabled = false;
+  resetSplitTab();
 });
 
 splitEachBtn.addEventListener('click', async ()=>{
@@ -1354,13 +1365,33 @@ splitEachBtn.addEventListener('click', async ()=>{
       await downloadBlob(bytes, `${base}_p${String(i+1).padStart(2,'0')}.pdf`);
       await new Promise(r=>setTimeout(r, 120));
     }
-    setStatus(splitStatus, `완료! ${splitPageCount}개 파일로 나눴어요. (브라우저 다운로드 폴더 확인)`, 'ok');
+    splitEachBtn.disabled = false;
+    resetSplitTab();
+    return;
   }catch(err){
     console.error(err);
     setStatus(splitStatus, '처리 중 오류가 발생했어요.', 'err');
   }
   splitEachBtn.disabled = false;
 });
+
+function resetSplitTab(){
+  splitFile = null;
+  splitDoc = null;
+  splitPageCount = 0;
+  selectedPages = new Set();
+  groups = []; groupCounter = 0;
+  pdfjsDoc = null;
+  splitInput.value = '';
+  splitFilename.textContent = '';
+  pageGrid.innerHTML = '';
+  groupsList.innerHTML = '';
+  rangeInput.value = '';
+  splitBody.style.display = 'none';
+  saveAllGroupsBtn.style.display = 'none';
+  groupsHint.style.display = 'none';
+  setStatus(splitStatus, '');
+}
 
 // ---------- 페이지 삭제 ----------
 let deleteFile = null, deleteDoc = null, deleteOriginalCount = 0;
@@ -1485,7 +1516,7 @@ deleteSaveBtn.addEventListener('click', async ()=>{
     copied.forEach(p=>outDoc.addPage(p));
     const bytes = await outDoc.save();
     await downloadBlob(bytes, toPdfName(deleteFilenameInput.value, 'edited'));
-    setStatus(deleteStatus, `완료! 총 ${deleteKeepOrder.length}쪽으로 저장했어요.`, 'ok');
+    resetDeleteTab();
   }catch(err){
     console.error(err);
     if(err && err.code === 'declined') setStatus(deleteStatus, '저장을 취소했어요. 다시 누르면 저장할 수 있어요.', '');
@@ -1493,6 +1524,25 @@ deleteSaveBtn.addEventListener('click', async ()=>{
   }
   deleteSaveBtn.disabled = false;
 });
+
+function resetDeleteTab(){
+  deleteFile = null;
+  deleteDoc = null;
+  deleteOriginalCount = 0;
+  deleteKeepOrder = [];
+  deleteSelected = new Set();
+  deletePdfjsDoc = null;
+  deleteThumbCanvas = {};
+  deleteInput.value = '';
+  deleteFilenameEl.textContent = '';
+  deleteFilenameInput.value = '';
+  delete deleteFilenameInput.dataset.touched;
+  deletePageGrid.innerHTML = '';
+  deleteBody.style.display = 'none';
+  deleteApplyBtn.disabled = true;
+  setStatus(deleteApplyStatus, '');
+  setStatus(deleteStatus, '');
+}
 
 // ---------- 페이지 이동 ----------
 let moveDoc = null, movePageCount = 0;
@@ -1641,7 +1691,7 @@ moveSaveBtn.addEventListener('click', async ()=>{
     copied.forEach(p=>outDoc.addPage(p));
     const bytes = await outDoc.save();
     await downloadBlob(bytes, toPdfName(moveFilenameInput.value, 'reordered'));
-    setStatus(moveStatus, '완료! 변경된 순서로 저장했어요.', 'ok');
+    resetMoveTab();
   }catch(err){
     console.error(err);
     if(err && err.code === 'declined') setStatus(moveStatus, '저장을 취소했어요. 다시 누르면 저장할 수 있어요.', '');
@@ -1649,6 +1699,24 @@ moveSaveBtn.addEventListener('click', async ()=>{
   }
   moveSaveBtn.disabled = false;
 });
+
+function resetMoveTab(){
+  moveDoc = null;
+  movePageCount = 0;
+  moveOrder = [];
+  moveSelected = new Set();
+  movePdfjsDoc = null;
+  moveThumbCanvas = {};
+  moveInput.value = '';
+  moveFilenameEl.textContent = '';
+  moveFilenameInput.value = '';
+  delete moveFilenameInput.dataset.touched;
+  moveAfterNum.value = '';
+  movePageGrid.innerHTML = '';
+  moveBody.style.display = 'none';
+  setStatus(moveApplyStatus, '');
+  setStatus(moveStatus, '');
+}
 
 // ---------- 페이지 추가 ----------
 let insertBaseDoc = null, insertBasePageCount = 0, insertBasePdfjsDoc = null;
@@ -1886,7 +1954,7 @@ insertSaveBtn.addEventListener('click', async ()=>{
     });
     const bytes = await outDoc.save();
     await downloadBlob(bytes, toPdfName(insertFilenameInput.value, 'added'));
-    setStatus(insertStatus, `완료! 총 ${insertCombinedOrder.length}쪽으로 저장했어요.`, 'ok');
+    resetInsertTab();
   }catch(err){
     console.error(err);
     if(err && err.code === 'declined') setStatus(insertStatus, '저장을 취소했어요. 다시 누르면 저장할 수 있어요.', '');
@@ -1894,6 +1962,31 @@ insertSaveBtn.addEventListener('click', async ()=>{
   }
   insertSaveBtn.disabled = false;
 });
+
+function resetInsertTab(){
+  insertBaseDoc = null; insertBasePageCount = 0; insertBasePdfjsDoc = null;
+  insertAddDoc = null; insertAddPageCount = 0; insertAddPdfjsDoc = null;
+  insertPos = 'start';
+  insertCombinedOrder = null;
+  insertBaseInput.value = '';
+  insertAddInput.value = '';
+  insertBaseFilenameEl.textContent = '';
+  insertAddFilenameEl.textContent = '';
+  insertFilenameInput.value = '';
+  delete insertFilenameInput.dataset.touched;
+  insertAfterNum.value = '';
+  insertBaseGrid.innerHTML = '';
+  insertAddGrid.innerHTML = '';
+  insertPreviewGrid.innerHTML = '';
+  insertPosUi.style.display = 'none';
+  insertAfterRow.style.display = 'none';
+  document.querySelectorAll('#insert-pos-ui .mode-toggle button').forEach(b=>b.classList.remove('on'));
+  document.querySelector('#insert-pos-ui .mode-toggle button[data-pos="start"]')?.classList.add('on');
+  insertBody.style.display = 'none';
+  insertSaveBtn.disabled = true;
+  setStatus(insertApplyStatus, '');
+  setStatus(insertStatus, '');
+}
 
 // ---------- 페이지 회전 ----------
 let rotateDoc = null, rotatePageCount = 0;
@@ -2030,7 +2123,7 @@ rotateSaveBtn.addEventListener('click', async ()=>{
     }
     const bytes = await rotateDoc.save();
     await downloadBlob(bytes, toPdfName(rotateFilenameInput.value, 'rotated'));
-    setStatus(rotateStatus, '완료! 회전된 PDF를 저장했어요.', 'ok');
+    resetRotateTab();
   }catch(err){
     console.error(err);
     if(err && err.code === 'declined') setStatus(rotateStatus, '저장을 취소했어요. 다시 누르면 저장할 수 있어요.', '');
@@ -2038,6 +2131,20 @@ rotateSaveBtn.addEventListener('click', async ()=>{
   }
   rotateSaveBtn.disabled = false;
 });
+
+function resetRotateTab(){
+  rotateDoc = null; rotatePageCount = 0;
+  rotateSelected = new Set();
+  rotateState = {}; rotateOriginal = {};
+  rotatePdfjsDoc = null;
+  rotateInput.value = '';
+  rotateFilenameEl.textContent = '';
+  rotateFilenameInput.value = '';
+  delete rotateFilenameInput.dataset.touched;
+  rotatePageGrid.innerHTML = '';
+  rotateBody.style.display = 'none';
+  setStatus(rotateStatus, '');
+}
 
 // ---------- 편집(서명·이미지 넣기) / 서명하기 ----------
 // 항목 좌표는 "보이는 페이지"(회전 반영)의 비율값: u,v = 왼쪽 위 위치, w = 너비, ratio = 이미지 높이/너비
@@ -2626,7 +2733,7 @@ function initSignEditor(o){
       }
       const outBytes = await doc.save();
       await downloadBlob(outBytes, toPdfName(filenameInput.value, o.suffix));
-      setStatus(status, o.doneMsg, 'ok');
+      resetEditor();
     }catch(err){
       console.error(err);
       if(err && err.code === 'declined') setStatus(status, '저장을 취소했어요. 다시 누르면 저장할 수 있어요.', '');
@@ -2634,6 +2741,21 @@ function initSignEditor(o){
     }
     saveBtn.disabled = false;
   });
+
+  function resetEditor(){
+    items.forEach(it=>{ if(it.url) URL.revokeObjectURL(it.url); });
+    items = [];
+    bytes = null; pdfjsDoc = null; pageCount = 0; page = 1;
+    reqBoxes = null;
+    cancelPenMode();
+    input.value = '';
+    id('filename').textContent = '';
+    filenameInput.value = '';
+    delete filenameInput.dataset.touched;
+    stage.innerHTML = '';
+    body.style.display = 'none';
+    setStatus(status, '');
+  }
 
   return {loadFile};
 }
@@ -2890,7 +3012,7 @@ initSignEditor({
       doc.setSubject(srEncodeBoxes(boxesData));
       const outBytes = await doc.save();
       await downloadBlob(outBytes, toPdfName(srFilenameInput.value, '서명요청'));
-      setStatus(srStatus, '완료! 서명 요청 PDF를 저장했어요. 아래 "공유하기"로 서명할 사람에게 보내세요.', 'ok');
+      resetSignRequest();
     }catch(err){
       console.error(err);
       if(err && err.code === 'declined') setStatus(srStatus, '저장을 취소했어요. 다시 누르면 저장할 수 있어요.', '');
@@ -2898,6 +3020,20 @@ initSignEditor({
     }
     srSaveBtn.disabled = false;
   });
+
+  function resetSignRequest(){
+    srBytes = null; srPdfjsDoc = null; srPageCount = 0; srPage = 1;
+    srBoxes = []; srPendingRect = null;
+    srCancelPenMode();
+    srInput.value = '';
+    document.getElementById('sr-filename').textContent = '';
+    srFilenameInput.value = '';
+    delete srFilenameInput.dataset.touched;
+    srStage.innerHTML = '';
+    srMakeBody.style.display = 'none';
+    srCheckBody.style.display = 'none';
+    setStatus(srStatus, '');
+  }
 
   async function srShowCheck(file, boxes){
     srCheckFilename.textContent = `${file.name} · 총 ${srPageCount}쪽 · 서명 요청 ${boxes.length}곳`;
@@ -3705,7 +3841,7 @@ async function scanRun(action){
     const name = toPdfName(scanNameInput.value, '스캔문서');
     if(action === 'save'){
       await downloadBlob(bytes, name);
-      setStatus(scanStatus, '완료! 스캔한 PDF를 저장했어요.', 'ok');
+      resetScanTab();
     }else{
       const file = new File([bytes], name, {type: 'application/pdf'});
       if(action === 'merge'){
@@ -3728,6 +3864,14 @@ async function scanRun(action){
 document.getElementById('scan-save-btn').addEventListener('click', ()=>scanRun('save'));
 document.getElementById('scan-to-merge').addEventListener('click', ()=>scanRun('merge'));
 document.getElementById('scan-to-edit').addEventListener('click', ()=>scanRun('edit'));
+
+function resetScanTab(){
+  scanWorkspace.querySelectorAll('.scan-doc-actions button[data-act="del"]').forEach(btn=>btn.click());
+  scanShots = [];
+  scanNameInput.value = '';
+  delete scanNameInput.dataset.touched;
+  setStatus(scanStatus, '');
+}
 
 // ---------- 이미지 -> PDF ----------
 // imgPageItems의 각 항목은 PDF 한 페이지에 대응:
@@ -4051,10 +4195,10 @@ imgBtn.addEventListener('click', async ()=>{
 
     const outBytes = await outDoc.save();
     await downloadBlob(outBytes, toPdfName(document.getElementById('img-filename').value, 'images'));
-    if(hasCaption && !koreanFont){
+    const fontFailed = hasCaption && !koreanFont;
+    resetImgTab();
+    if(fontFailed){
       setStatus(imgStatus, `완료했지만 한글 글꼴을 불러오지 못해 텍스트 없이 저장됐어요: ${fontErrMsg}`, 'err');
-    } else {
-      setStatus(imgStatus, `완료! 총 ${imgPageItems.length}쪽짜리 PDF를 만들었어요.`, 'ok');
     }
   }catch(err){
     console.error(err);
@@ -4063,6 +4207,17 @@ imgBtn.addEventListener('click', async ()=>{
   }
   imgBtn.disabled = imgPageItems.length < 1;
 });
+
+function resetImgTab(){
+  imgPageItems = [];
+  imgSelected = new Set();
+  imgInput.value = '';
+  const nameInput = document.getElementById('img-filename');
+  nameInput.value = '';
+  delete nameInput.dataset.touched;
+  renderImgList();
+  setStatus(imgGroupStatus, '');
+}
 
 // ---------- PDF 표준 암호(RC4 128비트) 직접 구현 ----------
 // pdf-lib은 PDF 암호화/복호화를 지원하지 않으므로, PDF 표준 보안 핸들러(RC4 128bit, Revision 3)를
@@ -4425,7 +4580,7 @@ pwEncBtn.addEventListener('click', async ()=>{
     const bytes = await pwEncFile.arrayBuffer();
     const outBytes = await encryptPdfWithPassword(bytes, pwEncPass1.value);
     await downloadBlob(outBytes, toPdfName(pwEncFilenameInput.value, 'protected'));
-    setStatus(pwEncStatus, '완료! 비밀번호가 설정된 PDF를 저장했어요.', 'ok');
+    resetPwEncTab();
   }catch(err){
     console.error(err);
     if(err && err.code === 'declined') setStatus(pwEncStatus, '저장을 취소했어요. 다시 누르면 저장할 수 있어요.', '');
@@ -4433,6 +4588,18 @@ pwEncBtn.addEventListener('click', async ()=>{
   }
   updatePwEncBtn();
 });
+
+function resetPwEncTab(){
+  pwEncFile = null;
+  pwEncInput.value = '';
+  pwEncFilenameEl.textContent = '';
+  pwEncPass1.value = '';
+  pwEncPass2.value = '';
+  pwEncFilenameInput.value = '';
+  delete pwEncFilenameInput.dataset.touched;
+  updatePwEncBtn();
+  setStatus(pwEncStatus, '');
+}
 
 const pwDecDrop = document.getElementById('pw-dec-drop');
 const pwDecInput = document.getElementById('pw-dec-input');
@@ -4471,7 +4638,7 @@ pwDecBtn.addEventListener('click', async ()=>{
     const bytes = await pwDecFile.arrayBuffer();
     const outBytes = await decryptPdfWithPassword(bytes, pwDecPass.value);
     await downloadBlob(outBytes, toPdfName(pwDecFilenameInput.value, 'unlocked'));
-    setStatus(pwDecStatus, '완료! 암호가 해제된 PDF를 저장했어요.', 'ok');
+    resetPwDecTab();
   }catch(err){
     console.error(err);
     if(err && err.code === 'declined') setStatus(pwDecStatus, '저장을 취소했어요. 다시 누르면 저장할 수 있어요.', '');
@@ -4482,6 +4649,17 @@ pwDecBtn.addEventListener('click', async ()=>{
   }
   updatePwDecBtn();
 });
+
+function resetPwDecTab(){
+  pwDecFile = null;
+  pwDecInput.value = '';
+  pwDecFilenameEl.textContent = '';
+  pwDecPass.value = '';
+  pwDecFilenameInput.value = '';
+  delete pwDecFilenameInput.dataset.touched;
+  updatePwDecBtn();
+  setStatus(pwDecStatus, '');
+}
 
 // ---------- 압축 ----------
 // "텍스트 문서": 글자는 벡터로 그대로 두고, pdf-lib으로 구조만 정리(객체 스트림 저장,
@@ -4664,8 +4842,7 @@ compressBtn.addEventListener('click', async ()=>{
       setStatus(compressStatus, `용량이 줄지 않아 원본을 그대로 두었어요(원본 ${fmtSize(originalSize)} → 결과 ${fmtSize(newSize)}). 이미 최적화된 PDF이거나, ${compressDocType === 'text' ? '사진이 거의 없는 글자 위주 문서' : '글자 위주 문서'}라면 이런 경우가 있어요.`, '');
     } else {
       await downloadBlob(outBytes, toPdfName(compressFilenameInput.value, 'compressed'));
-      const pct = Math.round((1 - newSize/originalSize) * 100);
-      setStatus(compressStatus, `완료! ${fmtSize(originalSize)} → ${fmtSize(newSize)} (${pct}% 줄었어요)`, 'ok');
+      resetCompressTab();
     }
   }catch(err){
     console.error(err);
@@ -4679,6 +4856,16 @@ compressBtn.addEventListener('click', async ()=>{
   }
   compressBtn.disabled = false;
 });
+
+function resetCompressTab(){
+  compressFile = null;
+  compressInput.value = '';
+  compressFilenameEl.textContent = '';
+  compressFilenameInput.value = '';
+  delete compressFilenameInput.dataset.touched;
+  compressBody.style.display = 'none';
+  setStatus(compressStatus, '');
+}
 </script>
 </body>
 </html>
