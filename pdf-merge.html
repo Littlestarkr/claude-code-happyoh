@@ -3623,6 +3623,7 @@ function scanCreateDoc(dataUrl){
       <button type="button" class="btn secondary scan-flatten">✔️ 평탄화 적용 (미리보기)</button>
       <button type="button" class="btn secondary scan-revert" style="display:none;">✂️ 테두리 다시 자르기</button>
     </div>
+    <p class="hint scan-ocr-hint">평탄화를 적용하면 아래에 "🔍 글자 추출 (OCR)" 단추가 나와요.</p>
     <button type="button" class="btn secondary scan-ocr" style="display:none;">🔍 글자 추출 (OCR)</button>
     <div class="scan-ocr-box" style="display:none;">
       <textarea class="scan-ocr-result" placeholder="추출된 글자가 여기에 표시돼요. 복사해서 쓰세요."></textarea>
@@ -3638,6 +3639,7 @@ function scanCreateDoc(dataUrl){
   const flattenBtn = wrap.querySelector('.scan-flatten');
   const revertBtn = wrap.querySelector('.scan-revert');
   const ocrBtn = wrap.querySelector('.scan-ocr');
+  const ocrHint = wrap.querySelector('.scan-ocr-hint');
   const ocrBox = wrap.querySelector('.scan-ocr-box');
   const ocrText = wrap.querySelector('.scan-ocr-result');
   const circles = [];
@@ -3648,8 +3650,8 @@ function scanCreateDoc(dataUrl){
   }
   const inst = {
     img, pts: [{x:.02,y:.02},{x:.98,y:.02},{x:.98,y:.98},{x:.02,y:.98}], processed: null,
-    showEditor(){ editor.style.display = ''; preview.style.display = 'none'; flattenBtn.style.display = ''; revertBtn.style.display = 'none'; ocrBtn.style.display = 'none'; ocrBox.style.display = 'none'; wrap.classList.remove('done'); },
-    showPreview(res){ preview.src = res.data; editor.style.display = 'none'; preview.style.display = 'block'; flattenBtn.style.display = 'none'; revertBtn.style.display = ''; ocrBtn.style.display = ''; wrap.classList.add('done'); }
+    showEditor(){ editor.style.display = ''; preview.style.display = 'none'; flattenBtn.style.display = ''; revertBtn.style.display = 'none'; ocrBtn.style.display = 'none'; ocrHint.style.display = ''; ocrBox.style.display = 'none'; wrap.classList.remove('done'); },
+    showPreview(res){ preview.src = res.data; editor.style.display = 'none'; preview.style.display = 'block'; flattenBtn.style.display = 'none'; revertBtn.style.display = ''; ocrBtn.style.display = ''; ocrHint.style.display = 'none'; wrap.classList.add('done'); }
   };
   scanDocs[id] = inst;
 
