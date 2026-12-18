@@ -1,5 +1,5 @@
 {
-  "name": "HappyOh PDF 도구",
+  "name": "리틀스타 PDF 도구",
   "short_name": "PDF 도구",
   "description": "폰에서 서류 스캔, 서명 넣기, PDF 합치기·분할을 한 번에. 파일은 서버로 올라가지 않아요.",
   "id": "./pdf-merge.html",
