@@ -837,11 +837,20 @@
           <button type="button" data-level="medium" class="on">보통</button>
           <button type="button" data-level="high">높음</button>
         </div>
+        <div id="compress-save-row" style="display:none; margin-top:12px;">
+          <p class="hint">저장 방식을 고르세요.</p>
+          <div class="mode-toggle">
+            <button type="button" data-save="each" class="on">파일마다 따로</button>
+            <button type="button" data-save="zip">ZIP 하나로 묶기</button>
+          </div>
+        </div>
         <div class="range-row" id="compress-name-row" style="margin-top:12px;">
           <input type="text" id="compress-filename-input" placeholder="저장할 파일 이름">
         </div>
-        <p class="hint" id="compress-multi-hint" style="display:none; margin-top:12px;">여러 파일은 각각 따로 압축해서 "원래 이름_compressed.pdf"로 하나씩 저장해요.</p>
+        <p class="hint" id="compress-multi-hint" style="display:none; margin-top:12px;"></p>
         <button class="btn" id="compress-btn">PDF 압축하기</button>
+        <button class="btn secondary" id="compress-zip-orig-btn" type="button">원본 그대로 ZIP으로 묶기</button>
+        <p class="hint" style="margin-top:6px;">"원본 그대로 ZIP으로 묶기"는 PDF를 압축하지 않고 넣은 파일들을 ZIP 파일 하나에 담기만 해요. PDF는 이미 압축된 형식이라 용량은 거의 줄지 않아요.</p>
         <div class="status" id="compress-status"></div>
         <p class="hint" id="compress-hint-text" data-doctype="text">글자(텍스트)는 그대로 벡터로 남겨 선택·검색이 계속 가능해요. PDF 구조를 정리하고, 문서 안에 들어있는 사진만 가려서 줄여요. 이미 최적화된 문서는 용량이 거의 줄지 않을 수 있고, 그런 경우 원본을 그대로 유지해요.</p>
         <p class="hint" id="compress-hint-text-scan" data-doctype="scan" style="display:none;">각 쪽을 그림으로 다시 그려서 저장하는 방식이라, 저장된 PDF의 글자는 마우스로 선택하거나 검색할 수 없게 돼요. 스캔한 문서나 사진이 많은 PDF에 효과적이고, 글자만 있는 PDF는 이미 작아서 압축해도 용량이 줄지 않거나 오히려 커질 수 있어요. 그런 경우 원본을 그대로 유지해요.</p>
@@ -994,8 +1003,9 @@ function srInkRatio(canvas, u, v, w, h){
   }
   return dark / (bw*bh);
 }
+function mimeOf(filename){ return /\.zip$/i.test(filename || '') ? 'application/zip' : 'application/pdf'; }
 async function downloadBlobRaw(bytes, filename){
-  const blob = new Blob([bytes], {type:'application/pdf'});
+  const blob = new Blob([bytes], {type: mimeOf(filename)});
   try{
     const downloads = await (window.__downloadsCap || (window.__downloadsCap = (window.claude && window.claude.use) ? window.claude.use("downloads") : Promise.resolve(null)));
     if(downloads){
@@ -1038,7 +1048,7 @@ function showInlineResult(){
   if(activePanel && box.parentElement !== activePanel) activePanel.appendChild(box);
 
   const filesHtml = lastSaved.map(f=>{
-    const url = URL.createObjectURL(new Blob([f.bytes], {type:'application/pdf'}));
+    const url = URL.createObjectURL(new Blob([f.bytes], {type: mimeOf(f.name)}));
     return `<div class="file-row"><span class="name">${escapeHtml(f.name)}</span><a class="dl-btn" href="${url}" download="${escapeHtml(f.name)}">📥 다운로드</a></div>`;
   }).join('');
   box.innerHTML = `
@@ -1054,12 +1064,12 @@ function showInlineResult(){
   const shareBtn = document.getElementById('inline-share-btn');
   let canShareFiles = false;
   try{
-    canShareFiles = !!(navigator.canShare && navigator.canShare({files: lastSaved.map(f=>new File([f.bytes], f.name, {type:'application/pdf'}))}));
+    canShareFiles = !!(navigator.canShare && navigator.canShare({files: lastSaved.map(f=>new File([f.bytes], f.name, {type: mimeOf(f.name)}))}));
   }catch(err){ canShareFiles = false; }
   if(canShareFiles){
     shareBtn.style.display = '';
     shareBtn.onclick = async ()=>{
-      const files = lastSaved.map(f=>new File([f.bytes], f.name, {type:'application/pdf'}));
+      const files = lastSaved.map(f=>new File([f.bytes], f.name, {type: mimeOf(f.name)}));
       try{
         await navigator.share({files, title: files[0].name});
       }catch(err){
@@ -4856,6 +4866,16 @@ const compressStatus = document.getElementById('compress-status');
 const compressList = document.getElementById('compress-list');
 const compressNameRow = document.getElementById('compress-name-row');
 const compressMultiHint = document.getElementById('compress-multi-hint');
+const compressSaveRow = document.getElementById('compress-save-row');
+const compressSaveBtns = document.querySelectorAll('#compress-save-row .mode-toggle button[data-save]');
+let compressSaveMode = 'each';
+compressSaveBtns.forEach(btn=>btn.addEventListener('click', ()=>{
+  compressSaveBtns.forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  compressSaveMode = btn.dataset.save;
+  compressFilenameInput.value = ''; delete compressFilenameInput.dataset.touched;
+  renderCompressList();
+}));
 const compressLevelBtns = document.querySelectorAll('#panel-compress .mode-toggle button[data-level]');
 const compressDocTypeBtns = document.querySelectorAll('#panel-compress .mode-toggle button[data-doctype]');
 const compressHintText = document.getElementById('compress-hint-text');
@@ -4916,9 +4936,18 @@ function renderCompressList(){
   compressBody.style.display = 'block';
   const total = compressFiles.reduce((a,f)=>a+f.size, 0);
   compressFilenameEl.textContent = n === 1 ? `원본 ${fmtSize(total)}` : `${n}개 파일 · 원본 합계 ${fmtSize(total)}`;
-  compressNameRow.style.display = n === 1 ? '' : 'none';
+  const zip = n > 1 && compressSaveMode === 'zip';
+  compressSaveRow.style.display = n === 1 ? 'none' : '';
+  compressNameRow.style.display = (n === 1 || zip) ? '' : 'none';
+  compressFilenameInput.placeholder = zip ? '저장할 ZIP 파일 이름' : '저장할 파일 이름';
   compressMultiHint.style.display = n === 1 ? 'none' : '';
-  if(n === 1 && !compressFilenameInput.dataset.touched) compressFilenameInput.value = compressFiles[0].name.replace(/\.pdf$/i,'') + '_compressed';
+  compressMultiHint.textContent = zip
+    ? '각 파일을 압축한 뒤 "원래 이름_compressed.pdf" 파일들을 ZIP 파일 하나로 묶어 저장해요. 용량이 줄지 않은 파일은 원본을 그대로 넣어요.'
+    : '여러 파일은 각각 따로 압축해서 "원래 이름_compressed.pdf"로 하나씩 저장해요.';
+  if(!compressFilenameInput.dataset.touched){
+    if(n === 1) compressFilenameInput.value = compressFiles[0].name.replace(/\.pdf$/i,'') + '_compressed';
+    else if(zip) compressFilenameInput.value = 'compressed_pdfs';
+  }
   compressBtn.textContent = n === 1 ? 'PDF 압축하기' : `PDF ${n}개 압축하기`;
 }
 compressList.addEventListener('click', e=>{
@@ -5034,6 +5063,47 @@ async function compressPdfTextBytes(file, level){
   return await outDoc.save({useObjectStreams: true});
 }
 
+// 라이브러리 없이 만드는 ZIP(압축 없이 담기, 파일 이름은 UTF-8). PDF는 이미 압축된 형식이라 담기만 해도 충분하다.
+const CRC_TABLE = (()=>{ const t = new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = (c&1) ? (0xEDB88320 ^ (c>>>1)) : (c>>>1); t[n]=c>>>0; } return t; })();
+function crc32(bytes){ let c = 0xFFFFFFFF; for(let i=0;i<bytes.length;i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c>>>8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function buildZip(entries){
+  const enc = new TextEncoder();
+  const used = new Set();
+  const d = new Date();
+  const dosTime = (d.getHours()<<11) | (d.getMinutes()<<5) | (d.getSeconds()>>1);
+  const dosDate = ((d.getFullYear()-1980)<<9) | ((d.getMonth()+1)<<5) | d.getDate();
+  const parts = [], central = [];
+  let offset = 0;
+  for(const e of entries){
+    let name = e.name, k = 2;
+    while(used.has(name.toLowerCase())){ name = e.name.replace(/(\.[^.]*)?$/, m=>` (${k})` + m); k++; }
+    used.add(name.toLowerCase());
+    const nameBytes = enc.encode(name);
+    const data = e.bytes instanceof Uint8Array ? e.bytes : new Uint8Array(e.bytes);
+    const crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, nameBytes.length, true); lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), nameBytes, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true); ch.setUint32(16, crc, true);
+    ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, nameBytes.length, true);
+    ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), nameBytes);
+    offset += 30 + nameBytes.length + data.length;
+  }
+  const cdSize = central.reduce((a,b)=>a+b.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  const all = [...parts, ...central, new Uint8Array(end.buffer)];
+  const out = new Uint8Array(all.reduce((a,b)=>a+b.length, 0));
+  let p = 0; for(const b of all){ out.set(b, p); p += b.length; }
+  return out;
+}
+
 function compressErrorMessage(err){
   if(err && err.code === 'PDFJS_FAIL') return '처리 엔진을 불러오지 못해 압축할 수 없어요. 위 안내를 확인해 주세요.';
   if(err && err.code === 'ENCRYPTED') return '암호로 보호된 파일은 이 방식으로 압축할 수 없어요. "암호넣기" 메뉴의 "암호 해제" 기능으로 암호를 먼저 푼 뒤 다시 시도해 주세요.';
@@ -5042,6 +5112,28 @@ function compressErrorMessage(err){
   }
   return '압축하는 중 오류가 발생했어요. 비밀번호로 보호된 파일은 지원하지 않습니다.';
 }
+const compressZipOrigBtn = document.getElementById('compress-zip-orig-btn');
+compressZipOrigBtn.addEventListener('click', async ()=>{
+  if(compressFiles.length === 0){ setStatus(compressStatus, '먼저 PDF 파일을 선택하세요.', 'err'); return; }
+  compressBtn.disabled = true; compressZipOrigBtn.disabled = true;
+  setStatus(compressStatus, 'ZIP 파일로 묶는 중…');
+  try{
+    const files = compressFiles.slice();
+    const entries = [];
+    for(const f of files) entries.push({name: f.name, bytes: new Uint8Array(await f.arrayBuffer())});
+    const zipBytes = buildZip(entries);
+    const useInput = compressFiles.length > 1 && compressSaveMode === 'zip';
+    const base = (useInput ? (compressFilenameInput.value || '').trim().replace(/\.zip$/i,'') : '') || (files.length === 1 ? files[0].name.replace(/\.pdf$/i,'') : 'pdf_files');
+    await downloadBlob(zipBytes, base + '.zip');
+    resetCompressTab();
+  }catch(err){
+    console.error(err);
+    if(err && err.code === 'declined') setStatus(compressStatus, '저장을 취소했어요. 다시 누르면 저장할 수 있어요.', '');
+    else setStatus(compressStatus, 'ZIP 파일을 만들거나 저장하지 못했어요. 파일이 너무 크면 나눠서 묶어 보세요.', 'err');
+  }
+  compressBtn.disabled = false; compressZipOrigBtn.disabled = false;
+});
+
 function compressOne(file){
   return compressDocType === 'text'
     ? compressPdfTextBytes(file, compressLevel)
@@ -5052,8 +5144,10 @@ compressBtn.addEventListener('click', async ()=>{
   const PDFDocument = getPDFDocument();
   if(!PDFDocument){ setStatus(compressStatus, '처리 엔진을 불러오지 못해 압축할 수 없어요. 위 안내를 확인해 주세요.', 'err'); return; }
   if(compressFiles.length === 0){ setStatus(compressStatus, '먼저 PDF 파일을 선택하세요.', 'err'); return; }
-  compressBtn.disabled = true;
-
+  compressBtn.disabled = true; compressZipOrigBtn.disabled = true;
+  try{ await runCompress(); } finally { compressBtn.disabled = false; compressZipOrigBtn.disabled = false; }
+});
+async function runCompress(){
   // 파일 1개: 예전과 같은 방식(저장 이름 직접 입력)
   if(compressFiles.length === 1){
     const file = compressFiles[0];
@@ -5073,7 +5167,6 @@ compressBtn.addEventListener('click', async ()=>{
       if(err && err.code === 'declined') setStatus(compressStatus, '저장을 취소했어요. 다시 누르면 저장할 수 있어요.', '');
       else setStatus(compressStatus, compressErrorMessage(err), 'err');
     }
-    compressBtn.disabled = false;
     return;
   }
 
@@ -5093,6 +5186,39 @@ compressBtn.addEventListener('click', async ()=>{
       failed.push({name: f.name, msg: compressErrorMessage(err)});
     }
   }
+  if(compressSaveMode === 'zip'){
+    // 압축된 파일 + 용량이 줄지 않은 파일(원본 그대로)을 ZIP 하나로 묶는다. 실패한 파일만 빠진다.
+    const keptFiles = files.filter(f=>kept.includes(f.name));
+    const entries = done.map(d=>({name: d.name, bytes: d.bytes}));
+    for(const f of keptFiles) entries.push({name: f.name, bytes: new Uint8Array(await f.arrayBuffer())});
+    if(!entries.length){
+      setStatus(compressStatus, `압축하지 못했어요. ` + failed.map(x=>`${x.name} – ${x.msg}`).join(' / '), 'err');
+      return;
+    }
+    const zipName = (compressFilenameInput.value || '').trim().replace(/\.zip$/i,'') || 'compressed_pdfs';
+    try{
+      const zipBytes = buildZip(entries);
+      await downloadBlob(zipBytes, zipName + '.zip');
+      const from = done.reduce((a,d)=>a+d.from,0) + keptFiles.reduce((a,f)=>a+f.size,0);
+      const msg = [`${entries.length}개 파일을 ZIP 하나로 묶어 저장했어요(원본 합계 ${fmtSize(from)} → ZIP ${fmtSize(zipBytes.byteLength)}).`];
+      if(kept.length) msg.push(`용량이 줄지 않아 원본을 그대로 넣은 파일 ${kept.length}개: ${kept.join(', ')}`);
+      if(failed.length){
+        msg.push(`압축하지 못해 빠진 파일 ${failed.length}개: ` + failed.map(x=>`${x.name} – ${x.msg}`).join(' / '));
+        const failedNames = new Set(failed.map(x=>x.name));
+        compressFiles = files.filter(f=>failedNames.has(f.name));
+        renderCompressList();
+        setStatus(compressStatus, msg.join(' '), '');
+      } else {
+        resetCompressTab();
+      }
+    }catch(err){
+      console.error(err);
+      if(err && err.code === 'declined') setStatus(compressStatus, '저장을 취소했어요. 다시 누르면 저장할 수 있어요.', '');
+      else setStatus(compressStatus, 'ZIP 파일을 만들거나 저장하지 못했어요. "파일마다 따로"로 저장해 보세요.', 'err');
+    }
+    return;
+  }
+
   let declined = false;
   const saved = [];
   for(const d of done){
@@ -5120,8 +5246,7 @@ compressBtn.addEventListener('click', async ()=>{
     renderCompressList();
     setStatus(compressStatus, lines.join(' '), failed.length && !saved.length ? 'err' : '');
   }
-  compressBtn.disabled = false;
-});
+}
 
 function resetCompressTab(){
   compressFiles = [];
