@@ -344,6 +344,7 @@
       </label>
       <ul class="filelist" id="merge-list"></ul>
       <p class="hint" id="merge-hint" style="display:none;">화살표로 순서를 바꿀 수 있어요. 합쳐지는 순서는 목록 순서입니다.</p>
+      <p class="hint">※ 합치기·분할·페이지 편집·압축을 거친 PDF에는 책갈피(목차)와 입력 양식(서식 칸)은 결과 파일에 남지 않아요. 쪽 내용(글자·그림)은 그대로예요.</p>
       <div class="range-row" id="merge-name-row" style="display:none; margin-top:12px;">
         <input type="text" id="merge-filename" placeholder="저장할 파일 이름">
       </div>
@@ -852,8 +853,8 @@
         <button class="btn secondary" id="compress-zip-orig-btn" type="button">원본 그대로 ZIP으로 묶기</button>
         <p class="hint" style="margin-top:6px;">"원본 그대로 ZIP으로 묶기"는 PDF를 압축하지 않고 넣은 파일들을 ZIP 파일 하나에 담기만 해요. PDF는 이미 압축된 형식이라 용량은 거의 줄지 않아요.</p>
         <div class="status" id="compress-status"></div>
-        <p class="hint" id="compress-hint-text" data-doctype="text">글자(텍스트)는 그대로 벡터로 남겨 선택·검색이 계속 가능해요. PDF 구조를 정리하고, 문서 안에 들어있는 사진만 가려서 줄여요. 이미 최적화된 문서는 용량이 거의 줄지 않을 수 있고, 그런 경우 원본을 그대로 유지해요.</p>
-        <p class="hint" id="compress-hint-text-scan" data-doctype="scan" style="display:none;">각 쪽을 그림으로 다시 그려서 저장하는 방식이라, 저장된 PDF의 글자는 마우스로 선택하거나 검색할 수 없게 돼요. 스캔한 문서나 사진이 많은 PDF에 효과적이고, 글자만 있는 PDF는 이미 작아서 압축해도 용량이 줄지 않거나 오히려 커질 수 있어요. 그런 경우 원본을 그대로 유지해요.</p>
+        <p class="hint" id="compress-hint-text" data-doctype="text">글자(텍스트)는 그대로 벡터로 남겨 선택·검색이 계속 가능해요. PDF 구조를 정리하고, 문서 안에 들어있는 사진만 가려서 줄여요. 이미 최적화된 문서는 용량이 거의 줄지 않을 수 있고, 그런 경우 원본을 그대로 유지해요. 책갈피(목차)와 입력 양식(서식 칸)은 결과 파일에 남지 않아요. "서명 요청하기"로 만든 서명 칸 정보는 그대로 남아요.</p>
+        <p class="hint" id="compress-hint-text-scan" data-doctype="scan" style="display:none;">각 쪽을 그림으로 다시 그려서 저장하는 방식이라, 저장된 PDF의 글자는 마우스로 선택하거나 검색할 수 없게 돼요. 스캔한 문서나 사진이 많은 PDF에 효과적이고, 글자만 있는 PDF는 이미 작아서 압축해도 용량이 줄지 않거나 오히려 커질 수 있어요. 그런 경우 원본을 그대로 유지해요. 책갈피(목차)·입력 양식(서식 칸)·링크도 남지 않고, "서명 요청하기"로 만든 서명 칸 정보는 그대로 남아요.</p>
       </div>
     </div>
   </div>
@@ -4965,9 +4966,10 @@ async function compressPdfBytes(file, level){
   const settings = COMPRESS_LEVELS[level];
   const srcBytes = await file.arrayBuffer();
   // 암호로 보호된 파일인지 먼저 확인(pdf-lib으로 열 수 있는지)
-  await PDFLib.PDFDocument.load(srcBytes.slice(0), {ignoreEncryption:true});
+  const srcLibDoc = await PDFLib.PDFDocument.load(srcBytes.slice(0), {ignoreEncryption:true});
   const pdfjsDoc = await pdfjsLib.getDocument({data: srcBytes.slice(0)}).promise;
   const outDoc = await PDFLib.PDFDocument.create();
+  keepSignRequestInfo(srcLibDoc, outDoc);
   const pageCount = pdfjsDoc.numPages;
   const scale = settings.dpi / 72;
   for(let i=1;i<=pageCount;i++){
@@ -4988,6 +4990,15 @@ async function compressPdfBytes(file, level){
     outPage.drawImage(img, {x:0, y:0, width: vp1.width, height: vp1.height});
   }
   return await outDoc.save();
+}
+
+// 압축은 새 문서에 쪽을 옮겨 담기 때문에 문서 속성이 비워진다. 그러면 "서명 요청하기"로 만든 PDF의
+// 서명 칸 정보(Subject 속성)도 사라지므로, 그 정보가 있으면 새 문서에 그대로 옮겨 적는다.
+function keepSignRequestInfo(srcDoc, outDoc){
+  try{
+    const subject = srcDoc.getSubject();
+    if(subject && subject.startsWith(SR_MARKER)) outDoc.setSubject(subject);
+  }catch(e){ /* 속성을 읽지 못하면 그냥 넘어간다 */ }
 }
 
 // 문서 안에 들어있는 JPEG(DCTDecode) 사진만 가려서 다시 압축한다. 글자(벡터)에는 손대지 않는다.
@@ -5059,6 +5070,7 @@ async function compressPdfTextBytes(file, level){
   pages.forEach(p=>outDoc.addPage(p));
   outDoc.setTitle(''); outDoc.setAuthor(''); outDoc.setSubject(''); outDoc.setKeywords([]);
   outDoc.setProducer(''); outDoc.setCreator('');
+  keepSignRequestInfo(srcDoc, outDoc);   // 서명 요청 정보는 지우지 않는다
   await recompressEmbeddedJpegs(outDoc, level);
   return await outDoc.save({useObjectStreams: true});
 }
