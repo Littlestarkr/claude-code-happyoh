@@ -2,7 +2,7 @@
 // - 앱 화면(pdf-merge.html)은 '인터넷이 되면 최신 것, 안 되면 저장본'으로 연다.
 // - 아이콘·글꼴은 저장본을 먼저 쓰고, cdnjs의 PDF 엔진은 저장본을 쓰면서 뒤에서 갱신한다.
 // - 이 저장소의 다른 페이지(Janggi.html 등)는 건드리지 않는다.
-const CACHE = 'pdf-tool-v2';
+const CACHE = 'pdf-tool-v3';
 const SHELL = ['./pdf-merge.html', './pdf-tool.webmanifest', './pdf-tool-icon-192.png', './pdf-tool-icon-512.png', './pdf-tool-apple-touch-icon.png'];
 const STATIC = /\/(pdf-tool-[^/]+\.(png|webmanifest)|fontkit\.umd\.min\.js|noto-sans-kr-korean-400\.ttf)$/;
 
@@ -18,7 +18,8 @@ self.addEventListener('fetch', e=>{
   const url = new URL(req.url);
   // 1) 앱 화면: 네트워크 우선, 실패하면 저장본
   if(url.origin === location.origin && url.pathname.endsWith('/pdf-merge.html')){
-    e.respondWith(fetch(req).then(res=>{
+    // cache:'no-cache' = 브라우저 HTTP 캐시(GitHub Pages max-age 10분)를 건너뛰고 서버에 새 판인지 늘 확인한다
+    e.respondWith(fetch(req, {cache:'no-cache'}).then(res=>{
       const copy = res.clone(); caches.open(CACHE).then(c=>c.put('./pdf-merge.html', copy)); return res;
     }).catch(()=>caches.match('./pdf-merge.html')));
     return;
