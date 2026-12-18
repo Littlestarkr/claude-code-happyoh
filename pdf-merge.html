@@ -198,6 +198,11 @@
     padding:10px 12px; margin-bottom:14px; font-size:.82rem; color:var(--sub); line-height:1.5;
   }
   .privacy-note b{color:var(--text);}
+  .sign-legal-note{background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:10px 12px; margin-bottom:14px; font-size:.82rem; color:#78350f; line-height:1.5;}
+  .sign-legal-note b{color:#78350f;}
+  :root[data-theme="dark"] .sign-legal-note{background:#2a2410; border-color:#6b5a1e; color:#fde68a;}
+  :root[data-theme="dark"] .sign-legal-note b{color:#fde68a;}
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .sign-legal-note{background:#2a2410; border-color:#6b5a1e; color:#fde68a;} :root:not([data-theme="light"]) .sign-legal-note b{color:#fde68a;} }
   #edit-drop{display:block;}
   .pen-overlay{position:absolute; inset:0; z-index:5; cursor:crosshair; touch-action:none; -webkit-touch-callout:none; background:rgba(37,99,235,.05);}
   .pen-rect{position:absolute; border:2px solid var(--accent); background:rgba(37,99,235,.15); pointer-events:none;}
@@ -600,6 +605,7 @@
   <div class="panel" id="panel-sign">
     <div class="card">
       <div class="privacy-note">🔒 <b>안심하고 쓰세요.</b> 불러온 PDF와 서명은 이 기기의 브라우저 안에서만 처리되며, 웹(서버)으로 전송되거나 저장되지 않아요. 서명한 파일도 이 기기에만 내려받아지고, 화면을 닫으면 작업 내용은 사라져요. 이 앱이 서명의 진위까지 확인해주지는 않아요.</div>
+      <div class="sign-legal-note">⚠️ <b>간이 서명이에요.</b> 손글씨 서명 그림을 PDF에 붙이는 방식이라 법적 효력을 보장하지 않아요. 중요한 계약은 전자계약 서비스나 인증서(공동인증서 등) 서명을 쓰세요.<br>저장할 때 서명 일시(이 기기 시각)와 원본 파일의 해시값(SHA-256)을 PDF 문서 속성에 함께 기록해요.</div>
       <label class="drop" id="sign-drop" for="sign-input">
         서명할 PDF 파일 1개를<br>끌어다 놓거나 탭해서 선택하세요
         <input type="file" id="sign-input" accept="application/pdf">
@@ -649,6 +655,7 @@
         ④ 서명한 사람은 저장한 뒤 그 파일을 다시 보내줘요.<br>
         ⑤ 돌려받은 파일을 이 "서명 요청하기" 탭에서 다시 열면, 칸마다 서명이 됐는지 자동으로 확인해 줘요.
       </div>
+      <div class="sign-legal-note">⚠️ <b>간이 서명이에요.</b> 손글씨 서명 그림을 PDF에 붙이는 방식이라 법적 효력을 보장하지 않아요. 중요한 계약은 전자계약 서비스나 인증서(공동인증서 등) 서명을 쓰세요.<br>저장할 때 서명 일시(이 기기 시각)와 원본 파일의 해시값(SHA-256)을 PDF 문서 속성에 함께 기록해요.</div>
       <label class="drop" id="sr-drop" for="sr-input">
         서명을 요청할 PDF 파일 1개를<br>끌어다 놓거나 탭해서 선택하세요
         <input type="file" id="sr-input" accept="application/pdf">
@@ -1025,6 +1032,30 @@ function srDecodeSubject(subject){
   }catch(e){ console.warn('서명 요청 정보를 읽는 중 오류가 발생했어요.', e); }
   return null;
 }
+// ---------- 서명 기록: 서명 일시와 원본 파일 해시를 PDF 문서 속성(Info 사전)의 별도 항목에 남긴다 ----------
+// 서명 요청 정보가 쓰는 Subject는 건드리지 않는다. 여러 사람이 차례로 서명하면 기록이 한 줄씩 쌓인다.
+const SIGN_LOG_KEY = 'LittlestarSignLog';
+async function sha256Hex(bytes){
+  const d = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(d)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function localIsoTime(d){
+  const p = n=>String(n).padStart(2,'0');
+  const off = -d.getTimezoneOffset(), sign = off >= 0 ? '+' : '-', a = Math.abs(off);
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}${sign}${p(Math.floor(a/60))}:${p(a%60)}`;
+}
+function readSignLog(doc){
+  try{
+    const v = doc.getInfoDict().lookup(PDFLib.PDFName.of(SIGN_LOG_KEY));
+    if(!v || typeof v.decodeText !== 'function') return [];
+    const arr = JSON.parse(v.decodeText());
+    return Array.isArray(arr) ? arr : [];
+  }catch(e){ return []; }
+}
+function writeSignLog(doc, entries){
+  doc.getInfoDict().set(PDFLib.PDFName.of(SIGN_LOG_KEY), PDFLib.PDFHexString.fromText(JSON.stringify(entries)));
+}
+
 // 캔버스의 한 영역(비율 좌표)에 잉크(글씨)가 있는지 대략 추정한다. 테두리는 피해서 안쪽만 본다.
 function srInkRatio(canvas, u, v, w, h){
   const cw = canvas.width, ch = canvas.height;
@@ -2506,6 +2537,7 @@ async function fileToScaledCanvas(file, maxDim){
 function initSignEditor(o){
   let bytes = null, pdfjsDoc = null, pageCount = 0, page = 1;
   let items = [], seq = 0, renderToken = 0, stageW = 0, stageH = 0;
+  let signedNames = new Set();   // 이번에 서명한 요청 칸의 서명자 이름(서명 기록용)
   let reqBoxes = null;   // o.requestAware일 때: 서명 요청 PDF에서 읽어온 요청 칸 목록
 
   const id = s=>document.getElementById(o.prefix+'-'+s);
@@ -2537,7 +2569,7 @@ function initSignEditor(o){
       pdfjsDoc = await pdfjsLib.getDocument({data: buf.slice(0)}).promise;
       items.forEach(it=>URL.revokeObjectURL(it.url));
       items = []; page = 1;
-      reqBoxes = null;
+      reqBoxes = null; signedNames = new Set();
       if(o.requestAware){
         const decoded = srDecodeSubject(test.getSubject());
         if(decoded) reqBoxes = decoded.map(b=>({...b, filled:false, pendingFill:false}));
@@ -2905,7 +2937,7 @@ function initSignEditor(o){
       let filledName = '';
       if(reqBoxes){
         const rb = reqBoxes.find(x=>x.pendingFill);
-        if(rb){ rb.filled = true; rb.pendingFill = false; filledName = rb.name; }
+        if(rb){ rb.filled = true; rb.pendingFill = false; filledName = rb.name; signedNames.add(rb.name); }
       }
       closePad(); cancelPenMode();
       if(filledName){ await renderPage(); setStatus(status, `"${filledName}" 칸에 서명했어요. 남은 칸이 있으면 이어서 서명하고, 다 됐으면 저장하세요.`, 'ok'); }
@@ -2948,6 +2980,15 @@ function initSignEditor(o){
           x: cb.x + X, y: cb.y + (H - Y), width: pw, height: ph, rotate: PDFLib.degrees(R)
         });
       }
+      if(o.prefix === 'sign'){
+        // 서명 일시(이 기기 시각)와 서명 전 원본 파일의 SHA-256 해시를 남긴다(분쟁 때 참고 자료).
+        const log = readSignLog(doc);
+        const entry = {at: localIsoTime(new Date()), originalSha256: await sha256Hex(bytes.slice(0)), signatures: items.length,
+          pages: Array.from(new Set(items.map(it=>it.page))).sort((a,b)=>a-b), tool: '리틀스타 PDF 도구'};
+        if(signedNames.size) entry.names = Array.from(signedNames);
+        log.push(entry);
+        writeSignLog(doc, log);
+      }
       const outBytes = await doc.save();
       await downloadBlob(outBytes, toPdfName(filenameInput.value, o.suffix));
       resetEditor();
@@ -2963,7 +3004,7 @@ function initSignEditor(o){
     items.forEach(it=>{ if(it.url) URL.revokeObjectURL(it.url); });
     items = [];
     bytes = null; pdfjsDoc = null; pageCount = 0; page = 1;
-    reqBoxes = null;
+    reqBoxes = null; signedNames = new Set();
     cancelPenMode();
     input.value = '';
     id('filename').textContent = '';
@@ -3031,7 +3072,7 @@ initSignEditor({
       if(!srFilenameInput.dataset.touched) srFilenameInput.value = file.name.replace(/\.pdf$/i,'') + '_서명요청';
       const decoded = srDecodeSubject(test.getSubject());
       if(decoded){
-        await srShowCheck(file, decoded);
+        await srShowCheck(file, decoded, readSignLog(test));
       }else{
         srBoxes = []; srPage = 1;
         document.getElementById('sr-filename').textContent = `${file.name} · 총 ${srPageCount}쪽`;
@@ -3252,7 +3293,7 @@ initSignEditor({
     setStatus(srStatus, '');
   }
 
-  async function srShowCheck(file, boxes){
+  async function srShowCheck(file, boxes, signLog){
     srCheckFilename.textContent = `${file.name} · 총 ${srPageCount}쪽 · 서명 요청 ${boxes.length}곳`;
     srCheckList.innerHTML = '<p class="hint">확인하는 중…</p>';
     srCheckBody.style.display = 'block';
@@ -3278,7 +3319,14 @@ initSignEditor({
       <div class="sr-check-item">
         <span>${escapeHtml(r.name)} <span class="hint">(${r.page}쪽)</span></span>
         <span class="sr-check-badge ${r.done ? 'done' : 'pending'}">${r.done ? '✓ 서명됨' : '미서명'}</span>
-      </div>`).join('');
+      </div>`).join('') + srSignLogHtml(signLog);
+  }
+
+  // 서명하기 탭이 남긴 서명 기록(일시·원본 해시)을 보여 준다. 기기 시각 기준이라 참고용이다.
+  function srSignLogHtml(log){
+    if(!log || !log.length) return '';
+    const rows = log.map(e=>`<li>${escapeHtml(String(e.at || '').replace('T', ' '))}${e.names && e.names.length ? ' · ' + escapeHtml(e.names.join(', ')) : ''}<br><span class="hint">원본 SHA-256 ${escapeHtml(String(e.originalSha256 || '').slice(0, 16))}…</span></li>`).join('');
+    return `<div class="hint" style="margin-top:12px;"><b>서명 기록 ${log.length}건</b> (서명한 기기의 시각 기준, 참고용)<ul style="margin:6px 0 0; padding-left:18px;">${rows}</ul></div>`;
   }
 
   srCheckNewBtn.addEventListener('click', ()=>{
