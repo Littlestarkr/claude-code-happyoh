@@ -7,7 +7,7 @@
 (function(){ var h = location.hostname; if (h === 'www.littlestar.co.kr' || h === 'littlestar.co.kr' || h === 'littlestarkr.github.io') location.replace('https://pdf.littlestar.co.kr/pdf-merge.html' + location.search + location.hash); })();</script>
 <link rel="canonical" href="https://pdf.littlestar.co.kr/pdf-merge.html">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>HappyOh PDF 도구</title>
+<title>리틀스타 PDF 도구</title>
 <link rel="manifest" href="pdf-tool.webmanifest">
 <meta name="theme-color" content="#2563eb">
 <link rel="icon" type="image/png" sizes="192x192" href="pdf-tool-icon-192.png">
@@ -48,10 +48,13 @@
   html{scroll-padding-top:env(safe-area-inset-top,0px);}
   .wrap{max-width:720px; margin:0 auto; padding:24px 16px 60px;}
   h1{font-size:1.4rem; margin:0 0 4px;}
-  /* 맨 위 제목 줄: 스크롤해도 'HappyOh PDF 도구'가 위에 계속 보이게 고정 */
+  /* 맨 위 제목 줄: 스크롤해도 '리틀스타 PDF 도구'가 위에 계속 보이게 고정, 오른쪽은 리틀스타 홈 링크 */
   .topbar{position:sticky; top:0; z-index:1500; margin:-24px -16px 14px; padding:calc(10px + env(safe-area-inset-top)) 16px 10px; background:var(--bg); border-bottom:1px solid var(--border);}
   .topbar h1{margin:0; font-size:1.2rem; display:flex; align-items:center; gap:8px;}
   .topbar img{width:26px; height:26px; border-radius:6px;}
+  .topbar{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+  .topbar .home-link{flex-shrink:0; font-size:.85rem; font-weight:600; color:var(--accent); text-decoration:none; white-space:nowrap;}
+  .topbar .home-link:hover{text-decoration:underline;}
   .sub{color:var(--sub); font-size:.9rem; margin:0 0 24px;}
   .tabs{
     display:flex; gap:8px; margin-bottom:20px; background:var(--card); padding:6px; border-radius:12px;
@@ -307,12 +310,13 @@
     color:var(--sub); text-decoration:none; font-size:.85rem; font-weight:600;
   }
   .footer a:hover{color:var(--accent);}
+  .footer a + a{margin-left:18px;}
   .footer a svg{width:16px; height:16px; flex-shrink:0;}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="topbar"><h1><img src="pdf-tool-icon-192.png" alt="">HappyOh PDF 도구</h1></div>
+  <div class="topbar"><h1><img src="pdf-tool-icon-192.png" alt="">리틀스타 PDF 도구</h1><a class="home-link" href="https://www.littlestar.co.kr/" target="_blank" rel="noopener">리틀스타 홈 ↗</a></div>
   <p class="sub">파일은 서버로 전송되지 않고 이 브라우저 안에서만 처리됩니다.</p>
   <div id="lib-error" style="display:none; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; border-radius:10px; padding:12px 14px; margin-bottom:16px; font-size:.9rem;">
     처리 엔진을 불러오지 못했어요. 네트워크가 느리거나 일부 외부 주소가 차단된 환경일 수 있어요. Wi-Fi/데이터를 바꾸거나 새로고침(아래로 당기기)해 보세요.
@@ -630,7 +634,7 @@
         <b>📋 사용 절차</b><br>
         ① 아래에서 PDF를 불러와 서명 받을 칸을 지정하고 "서명 요청 PDF 저장"을 눌러요.<br>
         ② 저장된 PDF를 카카오톡·메일 등으로 서명할 사람에게 보내요.<br>
-        ③ 받은 사람은 <b>반드시 이 HappyOh PDF 도구</b>의 "서명하기" 탭에서 그 파일을 열어야 해요. 그러면 지정된 칸이 초록 점선으로 표시되고 "✏️ 여기 서명" 버튼으로 바로 서명할 수 있어요. (다른 PDF 뷰어로 열면 칸 안내가 보이지 않으니, 꼭 이 도구를 쓰도록 안내해 주세요.)<br>
+        ③ 받은 사람은 <b>반드시 이 리틀스타 PDF 도구</b>의 "서명하기" 탭에서 그 파일을 열어야 해요. 그러면 지정된 칸이 초록 점선으로 표시되고 "✏️ 여기 서명" 버튼으로 바로 서명할 수 있어요. (다른 PDF 뷰어로 열면 칸 안내가 보이지 않으니, 꼭 이 도구를 쓰도록 안내해 주세요.)<br>
         ④ 서명한 사람은 저장한 뒤 그 파일을 다시 보내줘요.<br>
         ⑤ 돌려받은 파일을 이 "서명 요청하기" 탭에서 다시 열면, 칸마다 서명이 됐는지 자동으로 확인해 줘요.
       </div>
@@ -871,6 +875,7 @@
       </svg>
       문의
     </a>
+    <a href="https://www.littlestar.co.kr/" target="_blank" rel="noopener">리틀스타 홈</a>
   </div>
 </div>
 
