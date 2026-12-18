@@ -322,6 +322,7 @@
     <div class="tab" data-tab="scan">스캔</div>
     <div class="tab active" data-tab="merge">합치기</div>
     <div class="tab" data-tab="split">분할</div>
+    <div class="tab" data-tab="extract">페이지 추출</div>
     <div class="tab" data-tab="delete">페이지 삭제</div>
     <div class="tab" data-tab="move">페이지 이동</div>
     <div class="tab" data-tab="insert">페이지 추가</div>
@@ -384,6 +385,29 @@
         <button class="btn secondary" id="split-each-btn">페이지마다 파일 1개씩 분할</button>
         <p class="hint">그룹과 별개로, 전체 페이지를 한 장씩 자동으로 나눠요. 쪽수만큼 저장 확인 창이 떠요.</p>
         <div class="status" id="split-status"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 페이지 추출 -->
+  <div class="panel" id="panel-extract">
+    <div class="card">
+      <label class="drop" id="extract-drop" for="extract-input">
+        페이지를 추출할 PDF 파일 1개를<br>끌어다 놓거나 탭해서 선택하세요
+        <input type="file" id="extract-input" accept="application/pdf">
+      </label>
+      <div id="extract-body" style="display:none;">
+        <p class="hint" id="extract-filename"></p>
+        <p class="hint">추출할 페이지를 탭해서 선택하세요. 선택한 페이지만 원래 순서대로 새 PDF 파일로 저장되고, 원본 파일은 바뀌지 않아요.</p>
+        <div class="page-grid" id="extract-page-grid"></div>
+        <div class="status" id="extract-sel-status"></div>
+
+        <hr style="margin:22px 0; border:none; border-top:1px solid var(--border);">
+        <div class="range-row">
+          <input type="text" id="extract-filename-input" placeholder="저장할 파일 이름">
+        </div>
+        <button class="btn" id="extract-save-btn" disabled>선택한 페이지 저장</button>
+        <div class="status" id="extract-status"></div>
       </div>
     </div>
   </div>
@@ -1391,6 +1415,150 @@ function resetSplitTab(){
   saveAllGroupsBtn.style.display = 'none';
   groupsHint.style.display = 'none';
   setStatus(splitStatus, '');
+}
+
+// ---------- 페이지 추출 ----------
+let extractFile = null, extractDoc = null, extractPageCount = 0;
+let extractSelected = new Set();
+let extractPdfjsDoc = null;
+
+const extractDrop = document.getElementById('extract-drop');
+const extractInput = document.getElementById('extract-input');
+const extractBody = document.getElementById('extract-body');
+const extractFilenameEl = document.getElementById('extract-filename');
+const extractPageGrid = document.getElementById('extract-page-grid');
+const extractSelStatus = document.getElementById('extract-sel-status');
+const extractSaveBtn = document.getElementById('extract-save-btn');
+const extractStatus = document.getElementById('extract-status');
+const extractFilenameInput = document.getElementById('extract-filename-input');
+
+['dragenter','dragover'].forEach(ev=>extractDrop.addEventListener(ev, e=>{e.preventDefault(); extractDrop.classList.add('drag');}));
+['dragleave','drop'].forEach(ev=>extractDrop.addEventListener(ev, e=>{e.preventDefault(); extractDrop.classList.remove('drag');}));
+extractDrop.addEventListener('drop', e=>{ if(e.dataTransfer.files[0]) loadExtractFile(e.dataTransfer.files[0]); });
+extractInput.addEventListener('change', e=>{ if(e.target.files[0]) loadExtractFile(e.target.files[0]); extractInput.value=''; });
+
+async function loadExtractFile(file){
+  setStatus(extractStatus, '');
+  setStatus(extractSelStatus, '');
+  const PDFDocument = getPDFDocument();
+  if(!PDFDocument){ setStatus(extractStatus, '처리 엔진을 불러오지 못해 열 수 없어요. 위 안내를 확인해 주세요.', 'err'); return; }
+  try{
+    const bytes = await file.arrayBuffer();
+    extractDoc = await PDFDocument.load(bytes, {ignoreEncryption:true});
+    extractPageCount = extractDoc.getPageCount();
+    extractFile = file;
+    extractSelected = new Set();
+    extractFilenameEl.textContent = `${file.name} · 총 ${extractPageCount}쪽`;
+    if(!extractFilenameInput.dataset.touched) extractFilenameInput.value = file.name.replace(/\.pdf$/i,'') + '_extracted';
+    renderExtractGrid();
+    updateExtractSel();
+    extractBody.style.display = 'block';
+
+    extractPdfjsDoc = null;
+    try{
+      if (typeof pdfjsLib !== 'undefined' && !window.__pdfjsFailed) {
+        const buf2 = await file.arrayBuffer();
+        extractPdfjsDoc = await pdfjsLib.getDocument({data: buf2}).promise;
+        renderExtractThumbnails();
+      }
+    }catch(e){ console.error('pdfjs load', e); extractPdfjsDoc = null; }
+  }catch(err){
+    console.error(err);
+    setStatus(extractStatus, 'PDF를 여는 중 오류가 발생했어요. 비밀번호로 보호된 파일은 지원하지 않습니다.', 'err');
+  }
+}
+
+function renderExtractGrid(){
+  extractPageGrid.innerHTML = '';
+  for(let i=1;i<=extractPageCount;i++){
+    const chip = document.createElement('div');
+    chip.className = 'page-chip';
+    chip.dataset.p = i;
+    chip.innerHTML = `<span class="num">${i}</span>`;
+    extractPageGrid.appendChild(chip);
+  }
+}
+
+async function renderExtractThumbnails(){
+  const doc = extractPdfjsDoc;
+  if(!doc) return;
+  for(let i=1;i<=extractPageCount;i++){
+    if(doc !== extractPdfjsDoc) return;   // 다른 파일을 열었으면 멈춤
+    try{
+      const page = await doc.getPage(i);
+      const vp1 = page.getViewport({scale:1});
+      const scale = 170 / vp1.width;
+      const viewport = page.getViewport({scale});
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const ctx = canvas.getContext('2d');
+      await page.render({canvasContext: ctx, viewport}).promise;
+      const chip = extractPageGrid.querySelector(`.page-chip[data-p="${i}"]`);
+      if(chip && doc === extractPdfjsDoc && !chip.querySelector('canvas')) chip.insertBefore(canvas, chip.firstChild);
+    }catch(e){ console.error('thumb', i, e); }
+  }
+}
+
+function updateExtractSel(){
+  const n = extractSelected.size;
+  extractSaveBtn.disabled = n === 0;
+  if(n === 0) setStatus(extractSelStatus, '');
+  else {
+    const list = Array.from(extractSelected).sort((a,b)=>a-b).join(', ');
+    setStatus(extractSelStatus, `${n}개 페이지 선택: ${list}쪽`, 'ok');
+  }
+}
+
+extractPageGrid.addEventListener('click', e=>{
+  const chip = e.target.closest('.page-chip'); if(!chip) return;
+  const p = parseInt(chip.dataset.p);
+  if(extractSelected.has(p)) extractSelected.delete(p); else extractSelected.add(p);
+  chip.classList.toggle('sel');
+  updateExtractSel();
+});
+
+extractFilenameInput.addEventListener('input', e=>{ e.target.dataset.touched = '1'; });
+
+extractSaveBtn.addEventListener('click', async ()=>{
+  const PDFDocument = getPDFDocument();
+  if(!PDFDocument){ setStatus(extractStatus, '처리 엔진을 불러오지 못해 저장할 수 없어요.', 'err'); return; }
+  if(!extractDoc){ setStatus(extractStatus, '먼저 PDF 파일을 선택하세요.', 'err'); return; }
+  if(extractSelected.size === 0){ setStatus(extractStatus, '추출할 페이지를 먼저 선택하세요.', 'err'); return; }
+  extractSaveBtn.disabled = true;
+  setStatus(extractStatus, '저장하는 중…');
+  try{
+    const outDoc = await PDFDocument.create();
+    const idx = Array.from(extractSelected).sort((a,b)=>a-b).map(p => p - 1);
+    const copied = await outDoc.copyPages(extractDoc, idx);
+    copied.forEach(p=>outDoc.addPage(p));
+    const bytes = await outDoc.save();
+    await downloadBlob(bytes, toPdfName(extractFilenameInput.value, 'extracted'));
+    resetExtractTab();
+    return;
+  }catch(err){
+    console.error(err);
+    if(err && err.code === 'declined') setStatus(extractStatus, '저장을 취소했어요. 다시 누르면 저장할 수 있어요.', '');
+    else setStatus(extractStatus, '처리 중 오류가 발생했어요.', 'err');
+  }
+  extractSaveBtn.disabled = extractSelected.size === 0;
+});
+
+function resetExtractTab(){
+  extractFile = null;
+  extractDoc = null;
+  extractPageCount = 0;
+  extractSelected = new Set();
+  extractPdfjsDoc = null;
+  extractInput.value = '';
+  extractFilenameEl.textContent = '';
+  extractFilenameInput.value = '';
+  delete extractFilenameInput.dataset.touched;
+  extractPageGrid.innerHTML = '';
+  extractBody.style.display = 'none';
+  extractSaveBtn.disabled = true;
+  setStatus(extractSelStatus, '');
+  setStatus(extractStatus, '');
 }
 
 // ---------- 페이지 삭제 ----------
